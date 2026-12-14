@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "id": "factors",
+ "kind": "generated",
+ "ruleText": "Factors of {n}",
+ "whyWrong": "{cell} is not a factor of {n}: {n} ÷ {cell} is not a whole number",
+ "bands": [
+  {
+   "levels": [
+    1,
+    10
+   ],
+   "n": [
+    12,
+    18,
+    20,
+    24,
+    30,
+    36
+   ]
+  },
+  {
+   "levels": [
+    11,
+    20
+   ],
+   "n": [
+    36,
+    40,
+    42,
+    48,
+    60
+   ]
+  },
+  {
+   "levels": [
+    21,
+    30
+   ],
+   "n": [
+    48,
+    60,
+    72,
+    84,
+    90
+   ]
+  },
+  {
+   "levels": [
+    31,
+    40
+   ],
+   "n": [
+    72,
+    84,
+    90,
+    96,
+    100,
+    120
+   ]
+  },
+  {
+   "levels": [
+    41,
+    50
+   ],
+   "n": [
+    120,
+    144,
+    150,
+    180
+   ]
+  }
+ ]
+}

@@ -1,0 +1,390 @@
+// Game state, rules of play and drawing the board.
+import { COLS, ROWS, CELLS, buildLevel, digCell } from './rules.js';
+import { getHi, setHi } from './leaderboard.js';
+import { TYPES, typesFor, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
+
+const MAX_LEVEL = 50;
+const START_LIVES = 3;
+const MAX_LIVES = 5;
+const MOVE_MS = 140;
+const SAFE_MS = 3000;     // invulnerable after a mistake or hit
+const STUN_MS = 900;
+const MUNCH_MS = 260;
+
+const POSES = {
+  idle: 'dog_idle', right: 'dog_walk_right', left: 'dog_walk_left',
+  down: 'dog_walk_down', up: 'dog_walk_up', munch: 'dog_munch', stunned: 'dog_stunned',
+};
+const spriteUrl = name => `assets/sprites/${name}.png`;
+for (const name of Object.values(POSES)) new Image().src = spriteUrl(name); // preload
+
+export class Game {
+  constructor(dom, hooks) {
+    this.dom = dom;        // { play, board, tiles, texts, pup, toast, score, hi, level, lives, rule }
+    this.hooks = hooks;    // { onLevelClear(info), onGameOver(info) }
+    this.timers = new Set();
+    this.cell = 60;
+    this.tileEls = [];
+    this.textEls = [];
+    for (let i = 0; i < CELLS; i++) {
+      const t = document.createElement('div');
+      t.className = 'tile ' + ((i % COLS + Math.floor(i / COLS)) % 2 ? 'd' : 'l');
+      dom.tiles.append(t);
+      this.tileEls.push(t);
+      const s = document.createElement('span');
+      s.className = 'txt';
+      dom.texts.append(s);
+      this.textEls.push(s);
+    }
+    this.t = 0;            // game clock in ms: only runs while play is active
+    this.enemies = [];
+    new ResizeObserver(() => this.fit()).observe(dom.play);
+    let last = performance.now();
+    const loop = now => {
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (this.active) { this.t += dt; this.tick(); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- run control ----------
+  start(mode, data) {
+    this.clearTimers();
+    Object.assign(this, {
+      mode, data, level: 1, score: 0, lives: START_LIVES,
+      usedRules: new Set(), pos: { c: 2, r: 2 }, busy: false, queued: null,
+      running: true, paused: false, locked: false, safeUntil: 0,
+    });
+    this.clearEnemies();
+    this.hi = getHi(mode.id);
+    this.loadLevel(buildLevel(data, 1, this.usedRules));
+    this.setPose('idle');
+    this.dom.pup.classList.remove('safe');
+    this.placePup(true);
+    this.drawStats();
+  }
+
+  stop() { this.running = false; this.clearTimers(); this.clearEnemies(); }
+  pause() { if (this.running) this.paused = true; }
+  resume() { this.paused = false; }
+  get active() { return this.running && !this.paused && !this.locked; }
+  get canPause() { return this.running && !this.locked; }
+
+  loadLevel(lv) {
+    this.rule = lv.rule;
+    this.pool = lv.pool;
+    this.cells = lv.cells.map(c => ({ ...c, state: 'full' }));   // full | eaten | gone
+    this.dom.rule.textContent = this.rule;
+    this.drawBoard();
+  }
+
+  nextLevel() {
+    this.level += 1;
+    this.loadLevel(this.pending);
+    this.pending = null;
+    this.clearEnemies();
+    this.locked = false;
+    this.drawStats();
+  }
+
+  // ---------- actions ----------
+  move(dx, dy) {
+    if (!this.active) return;
+    if (this.busy) { this.queued = () => this.move(dx, dy); return; }
+    const c = Math.min(COLS - 1, Math.max(0, this.pos.c + dx));
+    const r = Math.min(ROWS - 1, Math.max(0, this.pos.r + dy));
+    if (c === this.pos.c && r === this.pos.r) return;
+    this.pos = { c, r };
+    this.setPose(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
+    this.busy = true;
+    this.placePup();
+    this.checkHit();
+    this.later(MOVE_MS, () => {
+      this.busy = false;
+      this.setPose('idle');
+      this.drawHot();
+      this.runQueued();
+    });
+  }
+
+  munch() {
+    if (!this.active) return;
+    if (this.busy) { this.queued = () => this.munch(); return; }
+    const i = this.pos.r * COLS + this.pos.c;
+    const cell = this.cells[i];
+    if (cell.state !== 'full') return;
+
+    if (cell.correct) {
+      cell.state = 'eaten';
+      this.score += 5 * this.level;
+      this.flashPose('munch', MUNCH_MS);
+      this.drawCell(i);
+      this.drawStats();
+      if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
+      return;
+    }
+
+    // wrong munch: lose a life, remove the value, explain why
+    cell.state = 'gone';
+    this.lives -= 1;
+    this.drawCell(i);
+    this.drawStats();
+    this.toast(cell.why);
+    this.flashPose('stunned', STUN_MS);
+    this.makeSafe();
+    if (this.lives <= 0) {
+      this.locked = true;
+      this.later(STUN_MS, () => this.end(false));
+    }
+  }
+
+  levelClear() {
+    this.locked = true;
+    const bonus = 100 * this.level;
+    this.score += bonus;
+    let extra = false;
+    if (this.level % 5 === 0 && this.lives < MAX_LIVES) { this.lives += 1; extra = true; }
+    this.drawStats();
+    if (this.level >= MAX_LEVEL) { this.later(700, () => this.end(true)); return; }
+    this.pending = buildLevel(this.data, this.level + 1, this.usedRules);
+    this.later(450, () => this.hooks.onLevelClear({ level: this.level, bonus, extra, nextRule: this.pending.rule }));
+  }
+
+  end(won) {
+    this.running = false;
+    this.locked = true;
+    setHi(this.mode.id, this.score);
+    this.hooks.onGameOver({ won, score: this.score, level: this.level });
+  }
+
+  // ---------- enemies ----------
+  tick() {
+    if (this.safeUntil && this.t >= this.safeUntil) { this.safeUntil = 0; this.dom.pup.classList.remove('safe'); }
+    // spawn
+    if (this.enemies.length < maxEnemies(this.level) && this.t >= this.nextSpawnAt) {
+      this.spawn();
+      this.nextSpawnAt = this.t + spawnGapMs();
+    }
+    // move
+    let moved = false;
+    for (const e of [...this.enemies]) {
+      if (this.t < e.nextStep) continue;
+      const ms = stepMs(this.level) * TYPES[e.type].pace;
+      if (e.warn) {
+        // warning over: show the enemy just outside the fence, then roll in shortly after
+        e.warn.remove(); e.warn = null; e.el.hidden = false;
+        e.nextStep = this.t + Math.min(ms * 0.4, 300);
+        continue;
+      }
+      e.nextStep += ms;
+      Object.assign(e, TYPES[e.type].step(e, this.pos, (c, r) => this.cells[r * COLS + c].state === 'full'));
+      if (e.dx) e.face = Math.sign(e.dx);
+      this.placeEnemy(e);
+      moved = true;
+      if (onBoard(e)) {
+        e.entered = true;
+        if (TYPES[e.type].digs) this.dig(e.r * COLS + e.c);
+        if (TYPES[e.type].swaps) this.swap(e.r * COLS + e.c);
+      } else if (e.entered) { this.removeEnemy(e, Math.min(ms, 400)); continue; }
+    }
+    if (moved) { this.drawHot(); this.checkHit(); }
+  }
+
+  spawn(forceType) {
+    const types = typesFor(this.level);
+    const type = forceType ?? types[Math.floor(Math.random() * types.length)];
+    const e = { type, ...TYPES[type].spawn(), nextStep: this.t + WARN_MS, entered: false };
+    e.face = e.dx < 0 ? -1 : 1;
+    e.el = document.createElement('div');
+    e.el.className = 'enemy';
+    e.el.style.backgroundImage = `url("${spriteUrl(TYPES[type].sprite)}")`;
+    e.el.hidden = true;
+    e.warn = document.createElement('div');
+    e.warn.className = 'warn';
+    this.dom.board.append(e.el, e.warn);
+    this.enemies.push(e);
+    this.placeEnemy(e, true);
+  }
+
+  placeEnemy(e, instant = false) {
+    const cell = this.cell;
+    const flip = e.face < 0 ? ' scaleX(-1)' : '';
+    const glide = Math.min(stepMs(this.level) * TYPES[e.type].pace * 0.6, 400);
+    e.el.style.transition = instant ? 'none' : `transform ${glide}ms linear`;
+    e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)${flip}`;
+    if (e.warn) {
+      // red bar flashes on the fence segment where the enemy will enter
+      const frame = parseFloat(this.dom.board.style.getPropertyValue('--frame')) || 8;
+      const thick = Math.max(frame + 4, Math.round(cell * 0.14));
+      const w = this.dom.board.clientWidth, h = this.dom.board.clientHeight;
+      const along = { left: frame + e.r * cell, right: frame + e.r * cell, top: frame + e.c * cell, bottom: frame + e.c * cell }[e.side];
+      const box = {
+        left: [0, along, thick, cell],
+        right: [w - thick, along, thick, cell],
+        top: [along, 0, cell, thick],
+        bottom: [along, h - thick, cell, thick],
+      }[e.side];
+      const [x, y, bw, bh] = box;
+      Object.assign(e.warn.style, { left: `${x}px`, top: `${y}px`, width: `${bw}px`, height: `${bh}px` });
+    }
+  }
+
+  // the mole fills an empty cell (eaten or removed) with a new value from the rule's pool
+  dig(i) {
+    if (this.cells[i].state === 'full' || !this.pool) return;
+    this.cells[i] = { ...digCell(this.pool), state: 'full' };
+    this.drawCell(i);
+  }
+
+  // the squirrel swaps the value in a full cell for a different one from the rule's pool
+  swap(i) {
+    const old = this.cells[i];
+    if (old.state !== 'full' || !this.pool) return;
+    this.cells[i] = { ...digCell(this.pool, old.text), state: 'full' };
+    this.drawCell(i);
+    const t = this.textEls[i];
+    t.classList.remove('swap');
+    void t.offsetWidth;
+    t.classList.add('swap');
+    // swapping away the last right answer finishes the level
+    if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
+  }
+
+  removeEnemy(e, delay = 0) {
+    this.enemies = this.enemies.filter(x => x !== e);
+    e.warn?.remove();
+    setTimeout(() => e.el.remove(), delay);
+  }
+
+  clearEnemies() {
+    for (const e of this.enemies) { e.el.remove(); e.warn?.remove(); }
+    this.enemies = [];
+    this.nextSpawnAt = this.t + FIRST_SPAWN_MS;
+    this.drawHot?.();
+  }
+
+  checkHit() {
+    if (!this.active || this.safeUntil) return;
+    const e = this.enemies.find(x => !x.warn && onBoard(x) && x.c === this.pos.c && x.r === this.pos.r);
+    if (!e) return;
+    this.lives -= 1;
+    this.drawStats();
+    this.toast(TYPES[e.type].hitText);
+    if (TYPES[e.type].leavesAfterHit) leave(e);
+    this.flashPose('stunned', STUN_MS);
+    this.makeSafe();
+    if (this.lives <= 0) {
+      this.locked = true;
+      this.later(STUN_MS, () => this.end(false));
+    }
+  }
+
+  // ---------- helpers ----------
+  makeSafe() {
+    this.safeUntil = this.t + SAFE_MS;
+    this.dom.pup.classList.add('safe');
+  }
+
+  flashPose(pose, ms) {
+    this.setPose(pose);
+    this.later(ms, () => { if (!this.busy) this.setPose('idle'); });
+  }
+
+  setPose(pose) {
+    this.dom.pup.style.backgroundImage = `url("${spriteUrl(POSES[pose])}")`;
+  }
+
+  runQueued() {
+    const q = this.queued;
+    this.queued = null;
+    if (q) q();
+  }
+
+  later(ms, fn) {
+    const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms);
+    this.timers.add(id);
+  }
+
+  clearTimers() {
+    for (const id of this.timers) clearTimeout(id);
+    this.timers.clear();
+  }
+
+  toast(text) {
+    const t = this.dom.toast;
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ---------- drawing ----------
+  fit() {
+    const box = this.dom.play.getBoundingClientRect();
+    const hint = this.dom.play.querySelector('.hint');
+    const hintH = hint && hint.offsetParent ? hint.offsetHeight + 18 : 0;
+    const w = box.width, h = box.height - hintH - 8;
+    const frame = Math.round(Math.max(6, Math.min(14, w * 0.014)));
+    const cell = Math.max(24, Math.floor(Math.min((w - frame * 2) / COLS, (h - frame * 2) / ROWS)));
+    this.cell = cell;
+    this.dom.board.style.setProperty('--cell', `${cell}px`);
+    this.dom.board.style.setProperty('--frame', `${frame}px`);
+    this.dom.play.style.setProperty('--board-h', `${cell * ROWS + frame * 2}px`);
+    this.textEls.forEach((s, i) => this.sizeText(s, this.cells?.[i]?.text ?? ''));
+    this.placePup(true);
+    for (const e of this.enemies) this.placeEnemy(e, true);
+  }
+
+  sizeText(el, text) {
+    const len = Math.max(1, [...text].length);
+    const size = Math.min(this.cell * 0.36, (this.cell * 0.84) / (len * 0.7));
+    el.style.fontSize = `${Math.floor(size)}px`;
+  }
+
+  placePup(instant = false) {
+    const pup = this.dom.pup;
+    if (instant) pup.style.transition = 'none';
+    pup.style.transform = `translate(${this.pos?.c * this.cell || 0}px, ${this.pos?.r * this.cell || 0}px)`;
+    if (instant) { void pup.offsetWidth; pup.style.transition = ''; }
+  }
+
+  drawBoard() {
+    for (let i = 0; i < CELLS; i++) this.drawCell(i);
+    this.drawHot();
+  }
+
+  drawCell(i) {
+    const cell = this.cells[i];
+    this.tileEls[i].classList.toggle('eaten', cell.state === 'eaten');
+    const s = this.textEls[i];
+    s.textContent = cell.state === 'full' ? cell.text : '';
+    this.sizeText(s, cell.text);
+  }
+
+  // cells with Pup or an enemy on them draw their number in yellow with an outline
+  drawHot() {
+    if (!this.pos) return;
+    const hot = new Set([this.pos.r * COLS + this.pos.c]);
+    for (const e of this.enemies) if (!e.warn && onBoard(e)) hot.add(e.r * COLS + e.c);
+    this.textEls.forEach((s, i) => s.classList.toggle('hot', hot.has(i)));
+  }
+
+  drawStats() {
+    const d = this.dom;
+    if (this.score > this.hi) this.hi = this.score;
+    d.score.textContent = this.score.toLocaleString();
+    d.hi.textContent = this.hi.toLocaleString();
+    d.level.textContent = this.level;
+    const slots = Math.max(START_LIVES, this.lives);
+    d.lives.replaceChildren(...Array.from({ length: slots }, (_, i) => {
+      const img = document.createElement('img');
+      img.src = spriteUrl('dog_idle');
+      img.alt = '';
+      if (i >= this.lives) img.className = 'lost';
+      return img;
+    }));
+    d.lives.setAttribute('aria-label', `${this.lives} lives`);
+  }
+}

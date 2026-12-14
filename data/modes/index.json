@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "modes": [
+  {
+   "id": "multiples",
+   "name": "Multiples",
+   "group": "Number sense",
+   "file": "multiples.json",
+   "inV1": true
+  },
+  {
+   "id": "factors",
+   "name": "Factors",
+   "group": "Number sense",
+   "file": "factors.json",
+   "inV1": true
+  },
+  {
+   "id": "primes",
+   "name": "Primes",
+   "group": "Number sense",
+   "file": "primes.json",
+   "inV1": true
+  },
+  {
+   "id": "inequality",
+   "name": "Inequality",
+   "group": "Number sense",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "equals",
+   "name": "Equals",
+   "group": "Arithmetic",
+   "file": "equals.json",
+   "inV1": true
+  },
+  {
+   "id": "fractions",
+   "name": "Fractions",
+   "group": "Arithmetic",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "decimals",
+   "name": "Decimals and percents",
+   "group": "Arithmetic",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "solve",
+   "name": "Solve for x",
+   "group": "Algebra",
+   "file": "solve.json",
+   "inV1": true
+  },
+  {
+   "id": "evaluate",
+   "name": "Evaluate",
+   "group": "Algebra",
+   "file": "evaluate.json",
+   "inV1": true
+  },
+  {
+   "id": "equivalent",
+   "name": "Equivalent expressions",
+   "group": "Algebra",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "degree",
+   "name": "Polynomial degree",
+   "group": "Algebra",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "roots",
+   "name": "Roots",
+   "group": "Algebra",
+   "file": null,
+   "inV1": false
+  },
+  {
+   "id": "mixed",
+   "name": "Mixed",
+   "group": "Mixed",
+   "file": null,
+   "inV1": false
+  }
+ ]
+}

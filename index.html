@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Polynomial Pup</title>
+<meta name="claude:search" content="Polynomial Pup is a pixel-art maths arcade game. A black-and-white dog moves around a 6 by 5 backyard lawn grid and eats the numbers or algebra expressions that match the level's rule, such as multiples of 6 or expressions equal to 7 when x is 2. Works with arrow keys on desktop and swipe and tap on phones. A take on classic educational number-eating games.">
+<link rel="stylesheet" href="styles/game.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Main menu -->
+  <section id="menu" class="screen center">
+    <img class="hero" src="assets/sprites/dog_idle.png" alt="">
+    <h1>Polynomial Pup</h1>
+    <p class="tag">Eat the numbers that fit the rule. Dodge everything else.</p>
+    <nav class="stack-btns">
+      <button class="btn big" data-go="modes">Play</button>
+      <button class="btn" data-go="howto">How to play</button>
+      <button class="btn" data-go="leaders">Leaderboard</button>
+    </nav>
+  </section>
+
+  <!-- Mode select -->
+  <section id="modes" class="screen" hidden>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2>Choose a mode</h2></header>
+    <div id="modeList" class="mode-list"></div>
+  </section>
+
+  <!-- How to play -->
+  <section id="howto" class="screen" hidden>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2>How to play</h2></header>
+    <div class="panels">
+      <article class="panel">
+        <h3>The goal</h3>
+        <div class="mini-board">
+          <span class="ok">6</span><span class="no">7</span><span class="ok">9</span>
+        </div>
+        <p>The rule sits above the board, e.g. <b>Multiples of 3</b>. Eat every cell that fits it to clear the level: 6 and 9 yes, 7 no.</p>
+      </article>
+      <article class="panel">
+        <h3>Controls</h3>
+        <ul class="ctl touch-only">
+          <li><b>Swipe</b> anywhere on or below the board to move one cell.</li>
+          <li><b>Tap</b> to munch the cell Pup is on.</li>
+          <li>Pause button: top left.</li>
+        </ul>
+        <ul class="ctl keys-only">
+          <li><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move.</li>
+          <li><kbd>Space</kbd> or <kbd>Enter</kbd> to munch.</li>
+          <li><kbd>P</kbd> or <kbd>Esc</kbd> to pause.</li>
+        </ul>
+      </article>
+      <article class="panel">
+        <h3>Watch out</h3>
+        <img class="panel-art" src="assets/sprites/dog_stunned.png" alt="">
+        <p>A wrong munch costs a life and removes that cell. After a mistake Pup is safe for 3 seconds. Every 5th level cleared earns an extra life (up to 5).</p>
+      </article>
+    </div>
+    <div class="center-row"><button class="btn big" id="howtoGo">Got it</button></div>
+  </section>
+
+  <!-- Leaderboard -->
+  <section id="leaders" class="screen" hidden>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2>Leaderboard</h2></header>
+    <div class="lb-wrap">
+      <label class="lb-pick">Mode <select id="lbMode"></select></label>
+      <ol id="lbList" class="lb-list"></ol>
+      <p id="lbEmpty" class="muted" hidden>No scores yet for this mode.</p>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="game" class="screen game" hidden>
+    <div class="g-title"><img src="assets/sprites/dog_idle.png" alt=""><span>Polynomial Pup</span></div>
+    <div class="g-stats wood">
+      <button class="pause-btn m-only" data-pause aria-label="Pause"></button>
+      <div class="stat"><small>Score</small><b id="sScore">0</b></div>
+      <div class="stat"><small>Hi score</small><b id="sHi">0</b></div>
+      <div class="stat"><small>Level</small><b id="sLevel">1</b></div>
+    </div>
+    <div class="g-lives"><small>Lives</small><span id="lives"></span></div>
+    <div class="g-top"><span class="chip" id="modeChip"></span><button class="pause-btn d-only" data-pause aria-label="Pause"></button></div>
+    <div class="g-rule"><small>Rule</small><b id="ruleText"></b></div>
+    <div class="g-keys d-only">
+      <small>Move</small>
+      <div><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+      <div class="krow"><kbd>Space</kbd> Munch</div>
+      <div class="krow"><kbd>P</kbd> Pause</div>
+    </div>
+    <div class="g-play" id="play">
+      <div class="board" id="board">
+        <div class="layer tiles" id="tiles"></div>
+        <div class="pup" id="pup"></div>
+        <div class="layer texts" id="texts"></div>
+      </div>
+      <p class="hint m-only">Swipe to move · Tap to munch</p>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+  </section>
+
+  <!-- Pop-ups -->
+  <div class="overlay" id="ovPause" hidden>
+    <div class="card">
+      <h2>Paused</h2>
+      <div class="stack-btns">
+        <button class="btn big" id="pResume">Resume</button>
+        <button class="btn" id="pRestart">Restart</button>
+        <button class="btn" id="pMenu">Main menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="ovClear" hidden>
+    <div class="card clear-card">
+      <h2 id="cTitle">Level 1 complete!</h2>
+      <div class="dance-pad"><img id="danceImg" class="dance" src="assets/sprites/dog_dance_96.png" alt="Pup dancing"></div>
+      <p class="bonus" id="cBonus"></p>
+      <p class="extra" id="cExtra" hidden>Extra life!</p>
+      <small class="muted">Next rule</small>
+      <p class="next" id="cNext"></p>
+      <button class="btn big" id="cGo">Continue</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="ovOver" hidden>
+    <div class="card">
+      <h2 class="over-title" id="oTitle">GAME OVER</h2>
+      <p class="final">Score <b id="oScore">0</b></p>
+      <p class="muted" id="oLevel"></p>
+      <form id="oForm" class="name-form">
+        <label for="oName">Your name for the leaderboard</label>
+        <div class="name-row">
+          <input id="oName" maxlength="12" minlength="3" autocomplete="off" placeholder="3–12 letters">
+          <button class="btn" type="submit">Save</button>
+        </div>
+        <p class="muted small" id="oMsg"></p>
+      </form>
+      <div class="stack-btns">
+        <button class="btn big" id="oAgain">Play again</button>
+        <button class="btn" id="oBoard">View leaderboard</button>
+        <button class="btn" id="oMenu">Main menu</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="loading" id="loading">Loading…</p>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
