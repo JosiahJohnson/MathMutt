@@ -16,6 +16,18 @@ const POSES = {
   down: 'dog_walk_down', up: 'dog_walk_up', munch: 'dog_munch', stunned: 'dog_stunned',
 };
 const spriteUrl = name => `assets/sprites/${name}.png`;
+
+// Page background changes every 3 levels (all keep 5.5:1 contrast or better with the HUD text).
+const LEVEL_BACKGROUNDS = ['#2f5f34', '#2a4f72', '#55366b', '#6b4426', '#235a57', '#6a2a3e', '#3d4a1f', '#30365f'];
+export const backgroundFor = level => LEVEL_BACKGROUNDS[Math.floor((level - 1) / 3) % LEVEL_BACKGROUNDS.length];
+
+const ENEMY_NAMES = { mower: 'Lawnmower', cat: 'Cat', mole: 'Mole', squirrel: 'Squirrel' };
+
+// Reads maths the way a person would say it.
+export const speak = text => String(text)
+  .replace(/²/g, ' squared').replace(/³/g, ' cubed')
+  .replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/÷/g, ' divided by ')
+  .replace(/\+/g, ' plus ').replace(/=/g, ' equals ').replace(/\s+/g, ' ').trim();
 for (const name of Object.values(POSES)) new Image().src = spriteUrl(name); // preload
 
 export class Game {
@@ -39,6 +51,9 @@ export class Game {
     this.t = 0;            // game clock in ms: only runs while play is active
     this.enemies = [];
     new ResizeObserver(() => this.fit()).observe(dom.play);
+    // re-measure cell text once the web fonts have arrived
+    document.fonts?.ready.then(() => this.fit());
+    document.fonts?.addEventListener?.('loadingdone', () => this.fit());
     let last = performance.now();
     const loop = now => {
       const dt = Math.min(100, now - last);
@@ -60,6 +75,7 @@ export class Game {
     this.clearEnemies();
     this.hi = getHi(mode.id);
     this.loadLevel(buildLevel(data, 1, this.usedRules));
+    this.announce(`Level 1. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
     this.setPose('idle');
     this.dom.pup.classList.remove('safe');
     this.placePup(true);
@@ -75,6 +91,7 @@ export class Game {
   loadLevel(lv) {
     this.rule = lv.rule;
     this.pool = lv.pool;
+    document.body.style.backgroundColor = backgroundFor(this.level);
     this.cells = lv.cells.map(c => ({ ...c, state: 'full' }));   // full | eaten | gone
     // keep "x = 1" together when the rule wraps onto two lines
     this.dom.rule.textContent = this.rule.replace(/ = /g, '\u00a0=\u00a0');
@@ -86,6 +103,7 @@ export class Game {
     this.loadLevel(this.pending);
     this.pending = null;
     this.clearEnemies();
+    this.announce(`Level ${this.level}. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
     this.locked = false;
     this.drawStats();
   }
@@ -106,6 +124,7 @@ export class Game {
       this.busy = false;
       this.setPose('idle');
       this.drawHot();
+      if (!this.queued) this.announce(this.cellReport());
       this.runQueued();
     });
   }
@@ -123,6 +142,7 @@ export class Game {
       this.flashPose('munch', MUNCH_MS);
       this.drawCell(i);
       this.drawStats();
+      this.announce(`Yum, ${speak(cell.text)} fits. Score ${this.score}.`);
       if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
       return;
     }
@@ -133,6 +153,7 @@ export class Game {
     this.drawCell(i);
     this.drawStats();
     this.toast(cell.why);
+    this.announce(`Wrong. ${speak(cell.why)}. ${this.livesReport()}`);
     this.flashPose('stunned', STUN_MS);
     this.makeSafe();
     if (this.lives <= 0) {
@@ -209,6 +230,9 @@ export class Game {
     this.dom.board.append(e.el, e.warn);
     this.enemies.push(e);
     this.placeEnemy(e, true);
+    const where = { left: 'left', right: 'right', top: 'top', bottom: 'bottom' }[e.side];
+    const lane = e.side === 'left' || e.side === 'right' ? `row ${e.r + 1}` : `column ${e.c + 1}`;
+    this.announce(`${ENEMY_NAMES[type]} coming from the ${where}, ${lane}.`);
     return true;
   }
 
@@ -276,6 +300,7 @@ export class Game {
     this.lives -= 1;
     this.drawStats();
     this.toast(TYPES[e.type].hitText);
+    this.announce(`${TYPES[e.type].hitText} ${this.livesReport()}`);
     if (TYPES[e.type].leavesAfterHit) leave(e);
     this.flashPose('stunned', STUN_MS);
     this.makeSafe();
@@ -283,6 +308,25 @@ export class Game {
       this.locked = true;
       this.later(STUN_MS, () => this.end(false));
     }
+  }
+
+  // ---------- screen-reader text ----------
+  cellReport() {
+    const cell = this.cells[this.pos.r * COLS + this.pos.c];
+    const what = cell.state === 'full' ? speak(cell.text) : 'empty';
+    return `${what}. Row ${this.pos.r + 1}, column ${this.pos.c + 1}.`;
+  }
+
+  livesReport() {
+    return this.lives === 1 ? '1 life left.' : `${this.lives} lives left.`;
+  }
+
+  announce(text) {
+    const sr = this.dom.sr;
+    if (!sr) return;
+    sr.textContent = '';
+    clearTimeout(this.srTimer);
+    this.srTimer = setTimeout(() => { sr.textContent = text; }, 30);
   }
 
   // ---------- helpers ----------
@@ -343,9 +387,13 @@ export class Game {
     for (const e of this.enemies) this.placeEnemy(e, true);
   }
 
+  // largest size (up to 40% of the cell) at which the text fits the cell, measured in the real font
   sizeText(el, text) {
-    const len = Math.max(1, [...text].length);
-    const size = Math.min(this.cell * 0.36, (this.cell * 0.84) / (len * 0.7));
+    if (!Game.ctx) Game.ctx = document.createElement('canvas').getContext('2d');
+    const ctx = Game.ctx;
+    ctx.font = `700 100px ${getComputedStyle(el).fontFamily || 'sans-serif'}`;
+    const per100 = Math.max(1, ctx.measureText(text || '0').width);
+    const size = Math.min(this.cell * 0.4, (this.cell * 0.86 * 100) / per100);
     el.style.fontSize = `${Math.floor(size)}px`;
   }
 

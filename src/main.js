@@ -1,6 +1,6 @@
 // Startup, screen switching and pop-ups.
 import { loadIndex, loadMode } from './rules.js';
-import { Game } from './game.js';
+import { Game, backgroundFor } from './game.js';
 import { attachInput } from './input.js';
 import * as lb from './leaderboard.js';
 import { load, save } from './storage.js';
@@ -20,12 +20,29 @@ function show(id) {
   screens.forEach(s => { s.hidden = s.id !== id; });
   screen = id;
   if (id === 'leaders') drawLeaders();
+  if (id !== 'game') document.body.style.backgroundColor = '';
+  // move focus to the new screen's heading so screen readers announce it
+  const heading = $(id).querySelector('h1, h2');
+  if (heading && !anyOverlayOpen()) heading.focus({ preventScroll: true });
 }
+const anyOverlayOpen = () => ['ovPause', 'ovClear', 'ovOver'].some(i => !$(i).hidden);
+
+// keep Tab inside an open pop-up
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const ov = ['ovPause', 'ovClear', 'ovOver'].map($).find(o => !o.hidden);
+  if (!ov) return;
+  const items = [...ov.querySelectorAll('button, input, select, a[href]')].filter(el => !el.disabled && el.offsetParent);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !ov.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !ov.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+});
 function go(id) { history.push(screen); show(id); }
 function back() {
   const prev = history.pop() ?? 'menu';
   show(prev);
-  if (prev === 'game' && boardFromOver) { $('ovOver').hidden = false; boardFromOver = false; }
+  if (prev === 'game' && boardFromOver) { $('ovOver').hidden = false; boardFromOver = false; $('oBoard').focus(); }
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', back));
@@ -33,7 +50,7 @@ document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click'
 // ---------- the game ----------
 const game = new Game({
   play: $('play'), board: $('board'), tiles: $('tiles'), texts: $('texts'), pup: $('pup'), toast: $('toast'),
-  score: $('sScore'), hi: $('sHi'), level: $('sLevel'), lives: $('lives'), livesM: $('livesM'), rule: $('ruleText'),
+  score: $('sScore'), hi: $('sHi'), level: $('sLevel'), lives: $('lives'), livesM: $('livesM'), rule: $('ruleText'), sr: $('sr'),
 }, {
   onLevelClear: showClear,
   onGameOver: showOver,
@@ -95,7 +112,7 @@ function pauseGame() {
   $('ovPause').hidden = false;
   $('pResume').focus();
 }
-function resume() { $('ovPause').hidden = true; document.activeElement?.blur(); game.resume(); }
+function resume() { $('ovPause').hidden = true; document.activeElement?.blur(); game.resume(); game.announce('Resumed.'); }
 document.querySelectorAll('[data-pause]').forEach(b => b.addEventListener('click', pauseGame));
 $('pResume').addEventListener('click', resume);
 $('pRestart').addEventListener('click', () => startGame(currentMode));
@@ -208,6 +225,7 @@ function drawModes() {
       const note = document.createElement('small');
       note.textContent = m.file ? `Best: ${lb.getHi(m.id).toLocaleString()}` : 'Coming soon';
       b.append(name, note);
+      b.setAttribute('aria-label', m.file ? `${m.name}, best score ${lb.getHi(m.id)}` : `${m.name}, coming soon`);
       b.addEventListener('click', () => pickMode(m));
       grid.append(b);
     }
@@ -222,6 +240,26 @@ function alertBox(text) {
   $('loading').hidden = false;
   $('loading').textContent = text;
 }
+
+// ---------- install as an app (PWA) ----------
+// Works when the game is served from a normal web host (e.g. GitHub Pages); some viewers block it.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here: play online as usual */ });
+}
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  $('installBtn').hidden = false;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => null);
+  installPrompt = null;
+  $('installBtn').hidden = true;
+});
+window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 
 // ---------- boot ----------
 try {

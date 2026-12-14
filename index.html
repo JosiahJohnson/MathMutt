@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Polynomial Pup</title>
 <meta name="claude:search" content="Polynomial Pup is a pixel-art maths arcade game. A black-and-white dog moves around a 6 by 5 backyard lawn grid and eats the numbers or algebra expressions that match the level's rule, such as multiples of 6 or expressions equal to 7 when x is 2. Works with arrow keys on desktop and swipe and tap on phones. A take on classic educational number-eating games.">
+<meta name="theme-color" content="#2f5f34">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pup">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="styles/game.css">
 </head>
 <body>
@@ -12,25 +22,27 @@
 
   <!-- Main menu -->
   <section id="menu" class="screen center">
-    <img class="hero" src="assets/sprites/dog_idle.png" alt="">
-    <h1>Polynomial Pup</h1>
+    <img class="hero" src="assets/sprites/dog_idle.png" alt="Pup, a black-and-white dog">
+    <h1 tabindex="-1">Polynomial Pup</h1>
     <p class="tag">Eat the numbers that fit the rule. Dodge everything else.</p>
     <nav class="stack-btns">
       <button class="btn big" data-go="modes">Play</button>
       <button class="btn" data-go="howto">How to play</button>
       <button class="btn" data-go="leaders">Leaderboard</button>
+      <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
+    <p class="version">Version 1.1</p>
   </section>
 
   <!-- Mode select -->
   <section id="modes" class="screen" hidden>
-    <header class="bar"><button class="btn small" data-back>Back</button><h2>Choose a mode</h2></header>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2 tabindex="-1">Choose a mode</h2></header>
     <div id="modeList" class="mode-list"></div>
   </section>
 
   <!-- How to play -->
   <section id="howto" class="screen" hidden>
-    <header class="bar"><button class="btn small" data-back>Back</button><h2>How to play</h2></header>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2 tabindex="-1">How to play</h2></header>
     <div class="panels">
       <article class="panel">
         <h3>The goal</h3>
@@ -63,7 +75,7 @@
 
   <!-- Leaderboard -->
   <section id="leaders" class="screen" hidden>
-    <header class="bar"><button class="btn small" data-back>Back</button><h2>Leaderboard</h2></header>
+    <header class="bar"><button class="btn small" data-back>Back</button><h2 tabindex="-1">Leaderboard</h2></header>
     <div class="lb-wrap">
       <label class="lb-pick">Mode <select id="lbMode"></select></label>
       <ol id="lbList" class="lb-list"></ol>
@@ -73,7 +85,7 @@
 
   <!-- Game -->
   <section id="game" class="screen game" hidden>
-    <div class="g-title"><img src="assets/sprites/dog_idle.png" alt=""><span>Polynomial Pup</span></div>
+    <h1 class="g-title" tabindex="-1"><img src="assets/sprites/dog_idle.png" alt=""><span>Polynomial Pup</span></h1>
     <div class="g-stats wood">
       <button class="pause-btn m-only" data-pause aria-label="Pause"></button>
       <div class="stat"><small>Score</small><b id="sScore">0</b></div>
@@ -82,9 +94,9 @@
       <span class="m-lives m-only" id="livesM" aria-hidden="true"></span>
     </div>
     <div class="g-lives"><small>Lives</small><span id="lives"></span></div>
-    <div class="g-top"><span class="chip" id="modeChip"></span><button class="pause-btn d-only" data-pause aria-label="Pause"></button></div>
-    <div class="g-rule"><small class="d-only">Rule</small><small class="m-only" id="ruleMode"></small><b id="ruleText"></b></div>
-    <div class="g-keys d-only">
+    <div class="g-top"><span class="chip" id="modeChip"></span><span class="sr-only">, game screen</span><button class="pause-btn d-only" data-pause aria-label="Pause"></button></div>
+    <div class="g-rule" role="group" aria-label="Rule"><small class="d-only" aria-hidden="true">Rule</small><small class="m-only" id="ruleMode" aria-hidden="true"></small><b id="ruleText"></b></div>
+    <div class="g-keys d-only" aria-hidden="true">
       <small>Move</small>
       <div><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></div>
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
@@ -92,20 +104,20 @@
       <div class="krow"><kbd>P</kbd> Pause</div>
     </div>
     <div class="g-play" id="play">
-      <div class="board" id="board">
+      <div class="board" id="board" aria-hidden="true">
         <div class="layer tiles" id="tiles"></div>
         <div class="pup" id="pup"></div>
         <div class="layer texts" id="texts"></div>
       </div>
-      <p class="hint m-only">Swipe to move · Tap to munch</p>
-      <div class="toast" id="toast" role="status"></div>
+      <p class="hint m-only" aria-hidden="true">Swipe to move · Tap to munch</p>
+      <div class="toast" id="toast" aria-hidden="true"></div>
     </div>
   </section>
 
   <!-- Pop-ups -->
-  <div class="overlay" id="ovPause" hidden>
+  <div class="overlay" id="ovPause" hidden role="dialog" aria-modal="true" aria-labelledby="pTitle">
     <div class="card">
-      <h2>Paused</h2>
+      <h2 id="pTitle">Paused</h2>
       <div class="stack-btns">
         <button class="btn big" id="pResume">Resume</button>
         <button class="btn" id="pRestart">Restart</button>
@@ -114,22 +126,22 @@
     </div>
   </div>
 
-  <div class="overlay" id="ovClear" hidden>
+  <div class="overlay" id="ovClear" hidden role="dialog" aria-modal="true" aria-labelledby="cTitle" aria-describedby="cBonus cExtra cNextLabel cNext">
     <div class="card clear-card">
       <h2 id="cTitle">Level 1 complete!</h2>
       <div class="dance-pad"><img id="danceImg" class="dance" src="assets/sprites/dog_dance_96.png" alt="Pup dancing"></div>
       <p class="bonus" id="cBonus"></p>
       <p class="extra" id="cExtra" hidden>Extra life!</p>
-      <small class="muted">Next rule</small>
+      <small class="muted" id="cNextLabel">Next rule</small>
       <p class="next" id="cNext"></p>
       <button class="btn big" id="cGo">Continue</button>
     </div>
   </div>
 
-  <div class="overlay" id="ovOver" hidden>
+  <div class="overlay" id="ovOver" hidden role="dialog" aria-modal="true" aria-labelledby="oTitle" aria-describedby="oScoreLine oLevel">
     <div class="card">
       <h2 class="over-title" id="oTitle">GAME OVER</h2>
-      <p class="final">Score <b id="oScore">0</b></p>
+      <p class="final" id="oScoreLine">Score <b id="oScore">0</b></p>
       <p class="muted" id="oLevel"></p>
       <form id="oForm" class="name-form">
         <label for="oName">Your name for the leaderboard</label>
@@ -148,6 +160,8 @@
   </div>
 
   <p class="loading" id="loading">Loading…</p>
+  <!-- screen-reader announcements: rule, Pup's cell, results, hits, warnings -->
+  <div class="sr-only" id="sr" aria-live="polite" aria-atomic="true"></div>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>
