@@ -79,16 +79,25 @@ select, input { font: 400 16px "Pup", sans-serif; padding: 10px 12px; border-rad
 .lb-list .when { grid-column: 2 / 4; font-size: 13px; color: var(--ink-soft); }
 
 /* ---------- game layout: phone portrait (default) ---------- */
-.game { display: grid; height: 100dvh; min-height: 0; overflow: hidden; gap: 10px;
-  grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr);
-  grid-template-areas: "stats stats" "lives top" "rule rule" "play play"; padding-bottom: 0; }
+.game { display: grid; height: 100dvh; min-height: 0; overflow: hidden; gap: 8px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "stats" "rule" "play";
+  padding: max(8px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); }
+.game .g-lives, .game .g-top { display: none; }
+.m-lives { display: flex; gap: 2px; margin-left: auto; }
+.m-lives img { width: 24px; height: 24px; }
+.m-lives img.lost { opacity: .25; filter: grayscale(1); }
 .g-title { grid-area: title; display: none; }
-.g-stats { grid-area: stats; display: flex; align-items: center; gap: 14px; padding: 10px 14px; }
+.g-stats { grid-area: stats; display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-radius: 12px; }
+.g-stats .pause-btn { width: 38px; height: 38px; }
+.g-stats .pause-btn::before, .g-stats .pause-btn::after { top: 10px; height: 18px; width: 6px; }
+.g-stats .pause-btn::before { left: 11px; } .g-stats .pause-btn::after { right: 11px; }
 .stat { display: grid; }
 .stat small, .g-lives small, .g-rule small, .g-keys small { font-size: 12px; font-weight: 700; color: var(--label); text-transform: uppercase; letter-spacing: .02em; }
 .g-rule small { color: #967850; }
-.stat b { font-size: clamp(18px, 5vw, 28px); color: #fffaec; line-height: 1.1; }
-.g-stats .stat { flex: 1; }
+.stat b { font-size: clamp(16px, 4.6vw, 24px); color: #fffaec; line-height: 1.1; }
+.g-stats .stat { flex: none; }
+.g-stats .stat small { font-size: 10px; }
 .g-lives { grid-area: lives; display: flex; align-items: center; gap: 8px; }
 .g-lives small { color: #c8e6be; }
 #lives { display: flex; gap: 4px; }
@@ -99,22 +108,32 @@ select, input { font: 400 16px "Pup", sans-serif; padding: 10px 12px; border-rad
 .pause-btn { width: 48px; height: 48px; flex: none; border-radius: 12px; border: 0; background: var(--cream); cursor: pointer; position: relative; }
 .pause-btn::before, .pause-btn::after { content: ""; position: absolute; top: 13px; width: 7px; height: 22px; background: var(--wood); }
 .pause-btn::before { left: 14px; } .pause-btn::after { right: 14px; }
-.g-rule { grid-area: rule; background: var(--cream); color: var(--ink); border: 3px solid var(--cream-line); border-radius: 18px; padding: 8px 16px 12px; text-align: center; }
-.g-rule small { display: block; text-align: left; }
-.g-rule b { display: block; font-size: clamp(24px, 6.4vw, 40px); line-height: 1.15; }
+.g-rule { grid-area: rule; background: var(--cream); color: var(--ink); border: 3px solid var(--cream-line); border-radius: 14px; padding: 3px 12px 6px; text-align: center; }
+.g-rule small { display: block; text-align: left; font-size: 10px; }
+.g-rule small.d-only { display: none; }
+.g-rule b { display: block; font-size: clamp(20px, 5.6vw, 32px); line-height: 1.15; }
 .g-keys { grid-area: keys; display: none; }
 .g-play { grid-area: play; position: relative; touch-action: none; user-select: none; -webkit-user-select: none;
   display: flex; flex-direction: column; align-items: center; padding-top: 4px; min-height: 0; }
-.hint { margin: 14px 0 0; color: #c8e6be; font-size: 15px; }
+.hint { margin: 12px 0 0; color: #c8e6be; font-size: 14px; }
 .d-only { display: none; }
 
 /* ---------- game layout: desktop and landscape ---------- */
 @media (orientation: landscape) and (min-width: 640px) {
   .game { grid-template-columns: minmax(170px, 1fr) minmax(0, 3.2fr) minmax(170px, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "title play top" "stats play rule" ". play ." "lives play keys"; column-gap: 28px; row-gap: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+    grid-template-areas: "title play top" "stats play rule" ". play ." "lives play keys"; column-gap: 28px; row-gap: 16px;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .game .g-lives, .game .g-top { display: flex; }
+  .g-stats { border-radius: 16px; }
+  .g-stats .stat small { font-size: 12px; }
+  .stat b { font-size: clamp(18px, 2.2vw, 28px); }
+  .g-rule small { font-size: 12px; }
+  .g-rule small.d-only { display: block; }
+  .g-rule small.m-only { display: none; }
   .g-title { display: flex; flex-direction: column; align-items: center; text-align: center; font-weight: 700; font-size: clamp(20px, 2.2vw, 30px); line-height: 1.1; color: #fbf3de; }
   .g-title img { width: 96px; height: 96px; }
   .g-stats { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 18px; }
+  .g-stats .stat { flex: 1; }
   .g-stats .stat + .stat { border-top: 2px solid #78563c; padding-top: 8px; }
   .g-lives { flex-direction: column; justify-content: flex-end; }
   #lives img { width: 44px; height: 44px; }

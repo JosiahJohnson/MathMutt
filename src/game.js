@@ -76,7 +76,8 @@ export class Game {
     this.rule = lv.rule;
     this.pool = lv.pool;
     this.cells = lv.cells.map(c => ({ ...c, state: 'full' }));   // full | eaten | gone
-    this.dom.rule.textContent = this.rule;
+    // keep "x = 1" together when the rule wraps onto two lines
+    this.dom.rule.textContent = this.rule.replace(/ = /g, '\u00a0=\u00a0');
     this.drawBoard();
   }
 
@@ -164,8 +165,7 @@ export class Game {
     if (this.safeUntil && this.t >= this.safeUntil) { this.safeUntil = 0; this.dom.pup.classList.remove('safe'); }
     // spawn
     if (this.enemies.length < maxEnemies(this.level) && this.t >= this.nextSpawnAt) {
-      this.spawn();
-      this.nextSpawnAt = this.t + spawnGapMs();
+      if (this.spawn()) this.nextSpawnAt = this.t + spawnGapMs();
     }
     // move
     let moved = false;
@@ -192,8 +192,11 @@ export class Game {
     if (moved) { this.drawHot(); this.checkHit(); }
   }
 
+  // adds one enemy of a type not already on the board; returns false if every unlocked type is out
   spawn(forceType) {
-    const types = typesFor(this.level);
+    const onBoardNow = new Set(this.enemies.map(e => e.type));
+    const types = typesFor(this.level).filter(t => !onBoardNow.has(t));
+    if (!forceType && !types.length) return false;
     const type = forceType ?? types[Math.floor(Math.random() * types.length)];
     const e = { type, ...TYPES[type].spawn(), nextStep: this.t + WARN_MS, entered: false };
     e.face = e.dx < 0 ? -1 : 1;
@@ -206,6 +209,7 @@ export class Game {
     this.dom.board.append(e.el, e.warn);
     this.enemies.push(e);
     this.placeEnemy(e, true);
+    return true;
   }
 
   placeEnemy(e, instant = false) {
@@ -324,9 +328,11 @@ export class Game {
   fit() {
     const box = this.dom.play.getBoundingClientRect();
     const hint = this.dom.play.querySelector('.hint');
-    const hintH = hint && hint.offsetParent ? hint.offsetHeight + 18 : 0;
-    const w = box.width, h = box.height - hintH - 8;
-    const frame = Math.round(Math.max(6, Math.min(14, w * 0.014)));
+    const phone = !!(hint && hint.offsetParent);
+    // on phones keep the hint plus a strip of free space below the board for thumbs
+    const below = phone ? hint.offsetHeight + 18 + 56 : 8;
+    const w = box.width, h = box.height - below;
+    const frame = Math.round(Math.max(5, Math.min(14, w * 0.014)));
     const cell = Math.max(24, Math.floor(Math.min((w - frame * 2) / COLS, (h - frame * 2) / ROWS)));
     this.cell = cell;
     this.dom.board.style.setProperty('--cell', `${cell}px`);
@@ -378,13 +384,15 @@ export class Game {
     d.hi.textContent = this.hi.toLocaleString();
     d.level.textContent = this.level;
     const slots = Math.max(START_LIVES, this.lives);
-    d.lives.replaceChildren(...Array.from({ length: slots }, (_, i) => {
+    const icons = () => Array.from({ length: slots }, (_, i) => {
       const img = document.createElement('img');
       img.src = spriteUrl('dog_idle');
       img.alt = '';
       if (i >= this.lives) img.className = 'lost';
       return img;
-    }));
+    });
+    d.lives.replaceChildren(...icons());
+    d.livesM?.replaceChildren(...icons());   // compact copy in the phone score bar
     d.lives.setAttribute('aria-label', `${this.lives} lives`);
   }
 }

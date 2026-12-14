@@ -11,7 +11,8 @@ export const WARN_MS = 1000;           // red flash before an enemy enters
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level
 export const spawnGapMs = () => 1500 + Math.random() * 2000;
 
-const CAT_CHASE_STEPS = 10;            // the cat gives up and wanders off after this many steps
+const CAT_CHASE_STEPS = 7;             // the cat gives up and wanders off after this many steps
+const CAT_DISTRACTED = 0.3;            // chance each step that the cat sits still instead of chasing
 const MOLE_STEPS = 12;                 // the mole wanders this many steps, then digs its way out
 const SQUIRREL_HOPS = 10;              // the squirrel hops this many times, then scampers off
 
@@ -55,7 +56,7 @@ export const TYPES = {
   cat: {
     sprite: 'enemy_cat',
     unlockLevel: 3,
-    pace: 1.25,
+    pace: 1.6,
     leavesAfterHit: true,
     hitText: 'Swatted by the cat!',
     spawn: edgeEntry,
@@ -63,6 +64,7 @@ export const TYPES = {
       if (!e.entered || e.leaving) return straight(e);
       e.steps = (e.steps ?? 0) + 1;
       if (e.steps > CAT_CHASE_STEPS) { leave(e); return straight(e); }
+      if (Math.random() < CAT_DISTRACTED) return { c: e.c, r: e.r };   // stops to lick a paw
       const dc = pup.c - e.c, dr = pup.r - e.r;
       if (!dc && !dr) return { c: e.c, r: e.r };
       const horizontal = Math.abs(dc) > Math.abs(dr) || (Math.abs(dc) === Math.abs(dr) && Math.random() < 0.5);

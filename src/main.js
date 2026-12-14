@@ -33,7 +33,7 @@ document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click'
 // ---------- the game ----------
 const game = new Game({
   play: $('play'), board: $('board'), tiles: $('tiles'), texts: $('texts'), pup: $('pup'), toast: $('toast'),
-  score: $('sScore'), hi: $('sHi'), level: $('sLevel'), lives: $('lives'), rule: $('ruleText'),
+  score: $('sScore'), hi: $('sHi'), level: $('sLevel'), lives: $('lives'), livesM: $('livesM'), rule: $('ruleText'),
 }, {
   onLevelClear: showClear,
   onGameOver: showOver,
@@ -66,6 +66,7 @@ async function startGame(entry) {
   }
   ['ovPause', 'ovClear', 'ovOver'].forEach(id => { $(id).hidden = true; });
   $('modeChip').textContent = entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`;
+  $('ruleMode').textContent = entry.name;
   history = ['menu', 'modes'];
   document.activeElement?.blur();
   show('game');
@@ -108,7 +109,7 @@ function showClear({ level, bonus, extra, nextRule }) {
   $('cTitle').textContent = `Level ${level} complete!`;
   $('cBonus').textContent = `+${bonus.toLocaleString()} bonus`;
   $('cExtra').hidden = !extra;
-  $('cNext').textContent = nextRule;
+  $('cNext').textContent = nextRule.replace(/ = /g, '\u00a0=\u00a0');
   // dance sprite: largest whole-number scale that fits half the screen width (and keeps the card on screen)
   const s = Math.max(1, Math.min(Math.floor(innerWidth / 2 / 96), Math.floor((innerHeight * 0.4) / 96)));
   $('danceImg').style.setProperty('--ds', s);
