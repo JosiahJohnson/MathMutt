@@ -121,9 +121,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- level clear ----------
-function showClear({ level, bonus, extra, nextRule }) {
+function showClear({ level, bonus, perfect, extra, nextRule }) {
   $('cTitle').textContent = `Level ${level} complete!`;
   $('cBonus').textContent = `+${bonus.toLocaleString()} bonus`;
+  $('cPerfect').hidden = !perfect;
+  $('cPerfect').textContent = perfect ? `Perfect! +${perfect.toLocaleString()}` : '';
   $('cExtra').hidden = !extra;
   $('cNext').textContent = nextRule.replace(/ = /g, '\u00a0=\u00a0');
   // dance sprite: largest whole-number scale that fits half the screen width (and keeps the card on screen)
@@ -144,7 +146,7 @@ function showOver({ won, score, level }) {
   $('oTitle').textContent = won ? 'YOU WIN!' : 'GAME OVER';
   $('oTitle').classList.toggle('win', won);
   $('oScore').textContent = score.toLocaleString();
-  $('oLevel').textContent = won ? 'You cleared all 50 levels.' : `You reached level ${level}.`;
+  $('oLevel').textContent = won ? 'You cleared all 20 levels.' : `You reached level ${level}.`;
   const form = $('oForm');
   form.hidden = !lb.qualifies(currentMode.id, score);
   form.dataset.score = score;

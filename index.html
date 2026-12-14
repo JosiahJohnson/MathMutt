@@ -31,7 +31,7 @@
       <button class="btn" data-go="leaders">Leaderboard</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.1</p>
+    <p class="version">Version 1.2</p>
   </section>
 
   <!-- Mode select -->
@@ -67,7 +67,7 @@
       <article class="panel">
         <h3>Watch out</h3>
         <img class="panel-art" src="assets/sprites/dog_stunned.png" alt="">
-        <p>A wrong munch costs a life and removes that cell. After a mistake Pup is safe for 3 seconds. Every 5th level cleared earns an extra life (up to 5).</p>
+        <p>A wrong munch costs a life and removes that cell. After a mistake Pup is safe for 3 seconds. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 at once). Clear a level with no mistakes for a Perfect bonus. Munch quickly for a speed bonus.</p>
       </article>
     </div>
     <div class="center-row"><button class="btn big" id="howtoGo">Got it</button></div>
@@ -126,11 +126,12 @@
     </div>
   </div>
 
-  <div class="overlay" id="ovClear" hidden role="dialog" aria-modal="true" aria-labelledby="cTitle" aria-describedby="cBonus cExtra cNextLabel cNext">
+  <div class="overlay" id="ovClear" hidden role="dialog" aria-modal="true" aria-labelledby="cTitle" aria-describedby="cBonus cPerfect cExtra cNextLabel cNext">
     <div class="card clear-card">
       <h2 id="cTitle">Level 1 complete!</h2>
       <div class="dance-pad"><img id="danceImg" class="dance" src="assets/sprites/dog_dance_96.png" alt="Pup dancing"></div>
       <p class="bonus" id="cBonus"></p>
+      <p class="perfect" id="cPerfect" hidden></p>
       <p class="extra" id="cExtra" hidden>Extra life!</p>
       <small class="muted" id="cNextLabel">Next rule</small>
       <p class="next" id="cNext"></p>

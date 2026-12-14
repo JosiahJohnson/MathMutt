@@ -3,9 +3,24 @@ import { COLS, ROWS, CELLS, buildLevel, digCell } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
 import { TYPES, typesFor, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
-const MAX_LEVEL = 50;
+const MAX_LEVEL = 20;
 const START_LIVES = 3;
 const MAX_LIVES = 5;
+const POINTS_PER_MUNCH = 10;   // × difficulty step
+// Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×5 on 17–20.
+const LEVELS_PER_STEP = 4;
+export const stepOf = level => Math.ceil(level / LEVELS_PER_STEP);
+// Extra lives at these scores: about one every 3–4 levels for a typical player. After the list, every 5,000.
+const LIFE_AT = [900, 2500, 4800, 7800, 11500];
+const LIFE_AFTER_LIST = 5000;
+// Speed bonus: time since the level started or the last munch → bonus × level and the word shown with it.
+const SPEED_TIERS = [
+  { under: 2000, bonus: 10, word: 'Lightning!' },
+  { under: 4000, bonus: 6, word: 'Quick!' },
+  { under: 7000, bonus: 3, word: 'Nice!' },
+  { under: 10000, bonus: 1, word: 'Good!' },
+];
+const speedTier = ms => SPEED_TIERS.find(t => ms < t.under) ?? null;
 const MOVE_MS = 140;
 const SAFE_MS = 3000;     // invulnerable after a mistake or hit
 const STUN_MS = 900;
@@ -28,7 +43,8 @@ const LAWNS = [
   ['#cdd96f', '#c0cd5f'], // lime
   ['#adb8f0', '#9ca9e8'], // periwinkle
 ];
-export const lawnFor = level => LAWNS[Math.floor((level - 1) / 3) % LAWNS.length];
+// The lawn colour changes with each difficulty step (every 4 levels).
+export const lawnFor = level => LAWNS[(stepOf(level) - 1) % LAWNS.length];
 
 const ENEMY_NAMES = { mower: 'Lawnmower', cat: 'Cat', mole: 'Mole', squirrel: 'Squirrel' };
 
@@ -80,6 +96,7 @@ export class Game {
       mode, data, level: 1, score: 0, lives: START_LIVES,
       usedRules: new Set(), pos: { c: 2, r: 2 }, busy: false, queued: null,
       running: true, paused: false, locked: false, safeUntil: 0,
+      livesEarned: 0, nextLifeAt: LIFE_AT[0],
     });
     this.clearEnemies();
     this.hi = getHi(mode.id);
@@ -100,6 +117,8 @@ export class Game {
   loadLevel(lv) {
     this.rule = lv.rule;
     this.pool = lv.pool;
+    this.lastMunchAt = this.t;     // speed-bonus clock restarts each level
+    this.levelSlip = false;        // any wrong munch or enemy hit this level rules out the perfect bonus
     const [a, b] = lawnFor(this.level);
     this.dom.board.style.setProperty('--lawn-a', a);
     this.dom.board.style.setProperty('--lawn-b', b);
@@ -147,18 +166,27 @@ export class Game {
     const cell = this.cells[i];
     if (cell.state !== 'full') return;
 
+    const elapsed = this.t - this.lastMunchAt;
+    this.lastMunchAt = this.t;     // any munch, right or wrong, restarts the speed clock
+
     if (cell.correct) {
       cell.state = 'eaten';
-      this.score += 5 * this.level;
+      const step = stepOf(this.level);
+      const base = POINTS_PER_MUNCH * step;
+      const tier = speedTier(elapsed);
+      const bonus = tier ? tier.bonus * step : 0;
+      const gained = this.addPoints(base + bonus);
+      this.popup(i, `+${base + bonus}${tier?.word ? ` ${tier.word}` : ''}`);
       this.flashPose('munch', MUNCH_MS);
       this.drawCell(i);
       this.drawStats();
-      this.announce(`Yum, ${speak(cell.text)} fits. Score ${this.score}.`);
+      this.announce(`Yum, ${speak(cell.text)} fits. Plus ${base + bonus}${bonus ? `, including ${bonus} speed bonus` : ''}. Score ${this.score}.${gained ? ' Extra life!' : ''}`);
       if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
       return;
     }
 
     // wrong munch: lose a life, remove the value, explain why
+    this.levelSlip = true;
     cell.state = 'gone';
     this.lives -= 1;
     this.drawCell(i);
@@ -175,14 +203,14 @@ export class Game {
 
   levelClear() {
     this.locked = true;
-    const bonus = 100 * this.level;
-    this.score += bonus;
-    let extra = false;
-    if (this.level % 5 === 0 && this.lives < MAX_LIVES) { this.lives += 1; extra = true; }
+    // clear bonus 50 × step, plus 50 × step more for a perfect level (no wrong munches, no hits)
+    const bonus = 50 * stepOf(this.level);
+    const perfect = this.levelSlip ? 0 : 50 * stepOf(this.level);
+    const extra = this.addPoints(bonus + perfect);
     this.drawStats();
     if (this.level >= MAX_LEVEL) { this.later(700, () => this.end(true)); return; }
     this.pending = buildLevel(this.data, this.level + 1, this.usedRules);
-    this.later(450, () => this.hooks.onLevelClear({ level: this.level, bonus, extra, nextRule: this.pending.rule }));
+    this.later(450, () => this.hooks.onLevelClear({ level: this.level, bonus, perfect, extra, nextRule: this.pending.rule }));
   }
 
   end(won) {
@@ -308,6 +336,7 @@ export class Game {
     if (!this.active || this.safeUntil) return;
     const e = this.enemies.find(x => !x.warn && onBoard(x) && x.c === this.pos.c && x.r === this.pos.r);
     if (!e) return;
+    this.levelSlip = true;
     this.lives -= 1;
     this.drawStats();
     this.toast(TYPES[e.type].hitText);
@@ -319,6 +348,38 @@ export class Game {
       this.locked = true;
       this.later(STUN_MS, () => this.end(false));
     }
+  }
+
+  // ---------- speed bonus ----------
+  // floating "+40 Quick!" over a munched cell
+  popup(i, text) {
+    const frame = parseFloat(this.dom.board.style.getPropertyValue('--frame')) || 8;
+    const el = document.createElement('div');
+    el.className = 'pop';
+    el.textContent = text;
+    el.style.left = `${frame + (i % COLS + 0.5) * this.cell}px`;
+    el.style.top = `${frame + (Math.floor(i / COLS) + 0.2) * this.cell}px`;
+    el.style.fontSize = `${Math.max(12, Math.round(this.cell * 0.26))}px`;
+    this.dom.board.append(el);
+    // keep the whole pop-up inside the board
+    const half = el.offsetWidth / 2, boardW = this.dom.board.clientWidth;
+    const x = Math.min(Math.max(parseFloat(el.style.left), frame + half), boardW - frame - half);
+    el.style.left = `${x}px`;
+    setTimeout(() => el.remove(), 950);
+  }
+
+  // ---------- points and extra lives ----------
+  // Adds points; awards an extra life for each threshold passed. Returns true if a life was gained.
+  addPoints(points) {
+    this.score += points;
+    let gained = false;
+    while (this.score >= this.nextLifeAt) {
+      this.livesEarned += 1;
+      this.nextLifeAt = LIFE_AT[this.livesEarned] ?? this.nextLifeAt + LIFE_AFTER_LIST;
+      if (this.lives < MAX_LIVES) { this.lives += 1; gained = true; }
+    }
+    if (gained && !this.locked) { this.toast('Extra life!'); }
+    return gained;
   }
 
   // ---------- screen-reader text ----------

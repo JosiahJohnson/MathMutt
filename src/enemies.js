@@ -4,8 +4,8 @@ import { COLS, ROWS } from './rules.js';
 // 1 enemy on levels 1–3, 2 on 4–6, 3 on 7–9, 4 from level 10.
 export const maxEnemies = level => Math.min(4, 1 + Math.floor((level - 1) / 3));
 
-// Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 50.
-export const stepMs = level => Math.round(1200 - (Math.min(level, 50) - 1) * (700 / 49));
+// Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 20 (the last level).
+export const stepMs = level => Math.round(1200 - (Math.min(level, 20) - 1) * (700 / 19));
 
 export const WARN_MS = 1000;           // red flash before an enemy enters
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level

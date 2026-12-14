@@ -181,6 +181,11 @@ select, input { font: 400 16px var(--text); padding: 10px 12px; border-radius: 1
 @keyframes warn { 50% { opacity: .15; } }
 .txt.swap { animation: swap .35s ease-out; }
 @keyframes swap { 0% { transform: scale(.3) rotate(-20deg); opacity: 0; } 70% { transform: scale(1.2); } 100% { transform: none; } }
+.pop { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, 0); white-space: nowrap;
+  font-family: var(--math); font-weight: 700; color: var(--gold);
+  text-shadow: 2px 0 var(--outline), -2px 0 var(--outline), 0 2px var(--outline), 0 -2px var(--outline), 2px 2px var(--outline), -2px -2px var(--outline);
+  animation: pop .9s ease-out forwards; }
+@keyframes pop { from { opacity: 1; transform: translate(-50%, 10%); } to { opacity: 0; transform: translate(-50%, -70%); } }
 .pup.safe { animation: blink .2s steps(1) infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 .toast { position: absolute; left: 50%; top: calc(var(--board-h, 300px) + 14px); transform: translate(-50%, -8px); z-index: 5; max-width: min(92%, 420px);
@@ -207,5 +212,6 @@ select, input { font: 400 16px var(--text); padding: 10px 12px; border-radius: 1
 @keyframes dance { 50% { transform: scaleX(-1); } }
 .bonus { font-size: 26px; font-weight: 700; color: #2c7a34; margin: 4px 0 0; }
 .extra { margin: 0; font-weight: 700; color: #8a5a10; }
+.perfect { margin: 0; font-size: 22px; font-weight: 700; color: #7a4fb0; }
 .next { font-size: 22px; font-weight: 700; margin: 0 0 6px; }
 .card small { font-size: 13px; }

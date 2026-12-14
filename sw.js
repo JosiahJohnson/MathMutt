@@ -1,6 +1,6 @@
 // Service worker: lets Polynomial Pup run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'pup-1.1.1';
+const VERSION = 'pup-1.2.3';
 const FILES = [
   "./",
   "index.html",
