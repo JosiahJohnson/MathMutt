@@ -1,6 +1,6 @@
 // Service worker: lets Polynomial Pup run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'pup-1.1';
+const VERSION = 'pup-1.1.1';
 const FILES = [
   "./",
   "index.html",
@@ -32,11 +32,10 @@ const FILES = [
   "assets/sprites/enemy_mole.png",
   "assets/sprites/enemy_mower.png",
   "assets/sprites/enemy_squirrel.png",
-  "assets/tiles/dirt_dark.png",
-  "assets/tiles/dirt_light.png",
+  "assets/tiles/dirt.png",
   "assets/tiles/fence.png",
-  "assets/tiles/grass_dark.png",
-  "assets/tiles/grass_light.png",
+  "assets/tiles/tufts_a.png",
+  "assets/tiles/tufts_b.png",
   "assets/icons/apple-touch-icon.png",
   "assets/icons/favicon-32.png",
   "assets/icons/icon-192.png",

@@ -1,6 +1,6 @@
 // Startup, screen switching and pop-ups.
 import { loadIndex, loadMode } from './rules.js';
-import { Game, backgroundFor } from './game.js';
+import { Game } from './game.js';
 import { attachInput } from './input.js';
 import * as lb from './leaderboard.js';
 import { load, save } from './storage.js';
@@ -20,7 +20,6 @@ function show(id) {
   screens.forEach(s => { s.hidden = s.id !== id; });
   screen = id;
   if (id === 'leaders') drawLeaders();
-  if (id !== 'game') document.body.style.backgroundColor = '';
   // move focus to the new screen's heading so screen readers announce it
   const heading = $(id).querySelector('h1, h2');
   if (heading && !anyOverlayOpen()) heading.focus({ preventScroll: true });

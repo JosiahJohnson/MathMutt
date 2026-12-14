@@ -17,9 +17,18 @@ const POSES = {
 };
 const spriteUrl = name => `assets/sprites/${name}.png`;
 
-// Page background changes every 3 levels (all keep 5.5:1 contrast or better with the HUD text).
-const LEVEL_BACKGROUNDS = ['#2f5f34', '#2a4f72', '#55366b', '#6b4426', '#235a57', '#6a2a3e', '#3d4a1f', '#30365f'];
-export const backgroundFor = level => LEVEL_BACKGROUNDS[Math.floor((level - 1) / 3) % LEVEL_BACKGROUNDS.length];
+// The lawn changes colour every 3 levels: [light cell, dark cell]. Numbers keep 6:1 contrast or better on all of them.
+const LAWNS = [
+  ['#96ce68', '#86c25c'], // green
+  ['#9cc9ec', '#89bce4'], // sky
+  ['#c6aee8', '#b89fdf'], // lilac
+  ['#e9c77f', '#dfba6c'], // sand
+  ['#84d6c6', '#72cab9'], // mint
+  ['#f0aec4', '#e79db6'], // pink
+  ['#cdd96f', '#c0cd5f'], // lime
+  ['#adb8f0', '#9ca9e8'], // periwinkle
+];
+export const lawnFor = level => LAWNS[Math.floor((level - 1) / 3) % LAWNS.length];
 
 const ENEMY_NAMES = { mower: 'Lawnmower', cat: 'Cat', mole: 'Mole', squirrel: 'Squirrel' };
 
@@ -91,7 +100,9 @@ export class Game {
   loadLevel(lv) {
     this.rule = lv.rule;
     this.pool = lv.pool;
-    document.body.style.backgroundColor = backgroundFor(this.level);
+    const [a, b] = lawnFor(this.level);
+    this.dom.board.style.setProperty('--lawn-a', a);
+    this.dom.board.style.setProperty('--lawn-b', b);
     this.cells = lv.cells.map(c => ({ ...c, state: 'full' }));   // full | eaten | gone
     // keep "x = 1" together when the rule wraps onto two lines
     this.dom.rule.textContent = this.rule.replace(/ = /g, '\u00a0=\u00a0');

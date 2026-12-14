@@ -13,7 +13,7 @@
   --math: var(--text);                                         /* grid cells and rule */
 }
 * { box-sizing: border-box; min-width: 0; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: #f3f6ee; overscroll-behavior: none; transition: background-color .8s ease; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: #f3f6ee; overscroll-behavior: none; }
 body { font: 400 16px/1.45 var(--text); -webkit-tap-highlight-color: transparent; }
 img { image-rendering: pixelated; }
 [hidden] { display: none !important; }
@@ -161,11 +161,10 @@ select, input { font: 400 16px var(--text); padding: 10px 12px; border-radius: 1
   padding: var(--frame); background: var(--wood) url("../assets/tiles/fence.png"); background-size: calc(var(--frame) * 2) calc(var(--frame) * 2);
   border-radius: 4px; box-shadow: 0 6px 0 var(--wood-dark); flex: none; overflow: hidden; }
 .layer { position: absolute; inset: var(--frame); display: grid; grid-template-columns: repeat(6, var(--cell)); grid-template-rows: repeat(5, var(--cell)); }
-.tile { background-size: 100% 100%; image-rendering: pixelated; }
-.tile.l { background-image: url("../assets/tiles/grass_light.png"); }
-.tile.d { background-image: url("../assets/tiles/grass_dark.png"); }
-.tile.l.eaten { background-image: url("../assets/tiles/dirt_light.png"); }
-.tile.d.eaten { background-image: url("../assets/tiles/dirt_dark.png"); }
+.tile { background-size: 100% 100%; image-rendering: pixelated; transition: background-color .8s ease; }
+.tile.l { background-color: var(--lawn-a, #96ce68); background-image: url("../assets/tiles/tufts_a.png"); }
+.tile.d { background-color: var(--lawn-b, #86c25c); background-image: url("../assets/tiles/tufts_b.png"); }
+.tile.eaten { background-image: url("../assets/tiles/dirt.png"); }
 .texts { z-index: 3; pointer-events: none; }
 .txt { display: grid; place-items: center; font-family: var(--math); font-weight: 700; color: #22301c; white-space: nowrap; line-height: 1; }
 .txt.hot { color: var(--gold);
