@@ -2,6 +2,8 @@
 
 A pixel-art maths arcade game. Guide Pup around a backyard grid, eat the numbers and expressions that fit the rule, and dodge the robot, wolf, sasquatch and goblin.
 
+Play at [https://josiahjohnson.github.io/PolynomialPup/](https://josiahjohnson.github.io/PolynomialPup/)
+
 ![Polynomial Pup on desktop: Pup on a lawn grid of algebra expressions, with a wolf and a robot on the board](docs/screenshot-desktop.png)
 
 <img src="docs/screenshot-phone.png" alt="Polynomial Pup on a phone in Multiples mode" width="300">
