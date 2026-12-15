@@ -15,10 +15,10 @@ export function qualifies(mode, score) {
 }
 
 // Adds an entry and returns its id if it made the top 10, otherwise null.
-export function addScore(mode, { name, score, level }) {
+export function addScore(mode, { score, level }) {
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    name, score, level,
+    score, level,
     date: new Date().toLocaleDateString(),
   };
   const board = [...getBoard(mode), entry].sort((a, b) => b.score - a.score).slice(0, SIZE);

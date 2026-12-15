@@ -1,0 +1,168 @@
+{
+ "version": 1,
+ "id": "decimals",
+ "kind": "generated",
+ "ruleText": "",
+ "whyWrong": "",
+ "bands": [
+  {
+   "levels": [
+    1,
+    4
+   ],
+   "targets": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     10
+    ]
+   ],
+   "show": [
+    "fraction",
+    "decimal"
+   ]
+  },
+  {
+   "levels": [
+    5,
+    8
+   ],
+   "targets": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "show": [
+    "fraction",
+    "decimal",
+    "percent"
+   ]
+  },
+  {
+   "levels": [
+    9,
+    12
+   ],
+   "targets": [
+    [
+     3,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     1,
+     20
+    ],
+    [
+     9,
+     10
+    ]
+   ],
+   "show": [
+    "fraction",
+    "decimal",
+    "percent"
+   ]
+  },
+  {
+   "levels": [
+    13,
+    16
+   ],
+   "targets": [
+    [
+     1,
+     8
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     1,
+     25
+    ],
+    [
+     7,
+     20
+    ]
+   ],
+   "show": [
+    "fraction",
+    "decimal",
+    "percent"
+   ]
+  },
+  {
+   "levels": [
+    17,
+    20
+   ],
+   "targets": [
+    [
+     5,
+     8
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     9,
+     20
+    ],
+    [
+     3,
+     25
+    ],
+    [
+     11,
+     20
+    ]
+   ],
+   "show": [
+    "decimal",
+    "percent"
+   ]
+  }
+ ]
+}

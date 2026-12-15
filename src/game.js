@@ -23,7 +23,7 @@ const SPEED_TIERS = [
 const speedTier = ms => SPEED_TIERS.find(t => ms < t.under) ?? null;
 const MOVE_MS = 140;
 const SAFE_MS = 3000;     // invulnerable after a mistake or hit
-const STUN_MS = 900;
+const STUN_MS = 1000;   // after a wrong munch or a hit, Pup is stunned and can't move or munch
 const MUNCH_MS = 260;
 
 const POSES = {
@@ -46,12 +46,13 @@ const LAWNS = [
 // The lawn colour changes with each difficulty step (every 4 levels).
 export const lawnFor = level => LAWNS[(stepOf(level) - 1) % LAWNS.length];
 
-const ENEMY_NAMES = { mower: 'Lawnmower', cat: 'Cat', mole: 'Mole', squirrel: 'Squirrel' };
+const ENEMY_NAMES = { robot: 'Robot', wolf: 'Wolf', sasquatch: 'Sasquatch', goblin: 'Goblin' };
 
 // Reads maths the way a person would say it.
 export const speak = text => String(text)
   .replace(/²/g, ' squared').replace(/³/g, ' cubed')
   .replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/÷/g, ' divided by ')
+  .replace(/(\d)\/(\d)/g, '$1 over $2').replace(/%/g, ' percent')
   .replace(/\+/g, ' plus ').replace(/=/g, ' equals ').replace(/\s+/g, ' ').trim();
 for (const name of Object.values(POSES)) new Image().src = spriteUrl(name); // preload
 
@@ -118,6 +119,7 @@ export class Game {
     this.rule = lv.rule;
     this.pool = lv.pool;
     this.lastMunchAt = this.t;     // speed-bonus clock restarts each level
+    this.stunnedUntil = 0;
     this.levelSlip = false;        // any wrong munch or enemy hit this level rules out the perfect bonus
     const [a, b] = lawnFor(this.level);
     this.dom.board.style.setProperty('--lawn-a', a);
@@ -140,7 +142,7 @@ export class Game {
 
   // ---------- actions ----------
   move(dx, dy) {
-    if (!this.active) return;
+    if (!this.active || this.stunnedUntil) return;
     if (this.busy) { this.queued = () => this.move(dx, dy); return; }
     const c = Math.min(COLS - 1, Math.max(0, this.pos.c + dx));
     const r = Math.min(ROWS - 1, Math.max(0, this.pos.r + dy));
@@ -152,7 +154,7 @@ export class Game {
     this.checkHit();
     this.later(MOVE_MS, () => {
       this.busy = false;
-      this.setPose('idle');
+      this.setPose(this.stunnedUntil ? 'stunned' : 'idle');
       this.drawHot();
       if (!this.queued) this.announce(this.cellReport());
       this.runQueued();
@@ -160,7 +162,7 @@ export class Game {
   }
 
   munch() {
-    if (!this.active) return;
+    if (!this.active || this.stunnedUntil) return;
     if (this.busy) { this.queued = () => this.munch(); return; }
     const i = this.pos.r * COLS + this.pos.c;
     const cell = this.cells[i];
@@ -193,7 +195,7 @@ export class Game {
     this.drawStats();
     this.toast(cell.why);
     this.announce(`Wrong. ${speak(cell.why)}. ${this.livesReport()}`);
-    this.flashPose('stunned', STUN_MS);
+    this.stun();
     this.makeSafe();
     if (this.lives <= 0) {
       this.locked = true;
@@ -223,12 +225,18 @@ export class Game {
   // ---------- enemies ----------
   tick() {
     if (this.safeUntil && this.t >= this.safeUntil) { this.safeUntil = 0; this.dom.pup.classList.remove('safe'); }
+    if (this.stunnedUntil && this.t >= this.stunnedUntil) {
+      this.stunnedUntil = 0;
+      if (!this.busy) this.setPose('idle');
+      if (this.safeUntil > this.t) this.dom.pup.classList.add('safe');   // flashing starts after the stun
+    }
     // spawn
     if (this.enemies.length < maxEnemies(this.level) && this.t >= this.nextSpawnAt) {
       if (this.spawn()) this.nextSpawnAt = this.t + spawnGapMs();
     }
     // move
     let moved = false;
+    for (const e of this.enemies) this.animateDig(e);
     for (const e of [...this.enemies]) {
       if (this.t < e.nextStep) continue;
       const ms = stepMs(this.level) * TYPES[e.type].pace;
@@ -245,8 +253,8 @@ export class Game {
       moved = true;
       if (onBoard(e)) {
         e.entered = true;
-        if (TYPES[e.type].digs) this.dig(e.r * COLS + e.c);
-        if (TYPES[e.type].swaps) this.swap(e.r * COLS + e.c);
+        if (TYPES[e.type].digs && this.dig(e.r * COLS + e.c)) e.digStart = this.t;
+        if (TYPES[e.type].swaps && this.swap(e.r * COLS + e.c) && TYPES[e.type].digFrames) e.digStart = this.t;
       } else if (e.entered) { this.removeEnemy(e, Math.min(ms, 400)); continue; }
     }
     if (moved) { this.drawHot(); this.checkHit(); }
@@ -277,7 +285,20 @@ export class Game {
 
   placeEnemy(e, instant = false) {
     const cell = this.cell;
-    const flip = e.face < 0 ? ' scaleX(-1)' : '';
+    // types with a picture per direction show the right one; others flip to face their way
+    const dirs = TYPES[e.type].sprites;
+    if (dirs) {
+      const dir = e.dx > 0 ? 'right' : e.dx < 0 ? 'left' : e.dy > 0 ? 'down' : 'up';
+      if (e.dir !== dir && e.digStart == null) {
+        e.dir = dir;
+        e.el.style.backgroundImage = `url("${spriteUrl(dirs[dir])}")`;
+        const big = !!TYPES[e.type].big;
+        e.el.classList.toggle('big', big);
+        e.el.classList.toggle('wide', !big && (dir === 'left' || dir === 'right'));   // side views are 1.5 cells wide
+        e.el.classList.toggle('tall', !big && (TYPES[e.type].tall ?? []).includes(dir));
+      }
+    }
+    const flip = !dirs && e.face < 0 ? ' scaleX(-1)' : '';
     const glide = Math.min(stepMs(this.level) * TYPES[e.type].pace * 0.6, 400);
     e.el.style.transition = instant ? 'none' : `transform ${glide}ms linear`;
     e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)${flip}`;
@@ -298,17 +319,34 @@ export class Game {
     }
   }
 
-  // the mole fills an empty cell (eaten or removed) with a new value from the rule's pool
+  // the sasquatch fills an empty cell (eaten or removed) with a new value from the rule's pool
   dig(i) {
-    if (this.cells[i].state === 'full' || !this.pool) return;
+    if (this.cells[i].state === 'full' || !this.pool) return false;
     this.cells[i] = { ...digCell(this.pool), state: 'full' };
     this.drawCell(i);
+    return true;
   }
 
-  // the squirrel swaps the value in a full cell for a different one from the rule's pool
+  // plays the digging (or swapping) frames, then returns to the walking picture
+  animateDig(e) {
+    const frames = TYPES[e.type].digFrames;
+    if (!frames || e.digStart == null) return;
+    let at = this.t - e.digStart, frame = null;
+    for (const [name, ms] of frames) { if (at < ms) { frame = name; break; } at -= ms; }
+    if (frame) {
+      const cls = TYPES[e.type].frameClass ?? 'digging';      // the sasquatch's dig frames are 2 cells wide
+      if (e.frame !== frame) { e.frame = frame; e.el.style.backgroundImage = `url("${spriteUrl(frame)}")`; if (cls) e.el.classList.add(cls); }
+    } else {
+      e.digStart = null; e.frame = null; e.dir = null;
+      e.el.classList.remove('digging');
+      this.placeEnemy(e);        // puts the walking picture back
+    }
+  }
+
+  // the goblin swaps the value in a full cell for a different one from the rule's pool
   swap(i) {
     const old = this.cells[i];
-    if (old.state !== 'full' || !this.pool) return;
+    if (old.state !== 'full' || !this.pool) return false;
     this.cells[i] = { ...digCell(this.pool, old.text), state: 'full' };
     this.drawCell(i);
     const t = this.textEls[i];
@@ -317,6 +355,7 @@ export class Game {
     t.classList.add('swap');
     // swapping away the last right answer finishes the level
     if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
+    return true;
   }
 
   removeEnemy(e, delay = 0) {
@@ -342,7 +381,7 @@ export class Game {
     this.toast(TYPES[e.type].hitText);
     this.announce(`${TYPES[e.type].hitText} ${this.livesReport()}`);
     if (TYPES[e.type].leavesAfterHit) leave(e);
-    this.flashPose('stunned', STUN_MS);
+    this.stun();
     this.makeSafe();
     if (this.lives <= 0) {
       this.locked = true;
@@ -402,18 +441,31 @@ export class Game {
   }
 
   // ---------- helpers ----------
-  makeSafe() {
-    this.safeUntil = this.t + SAFE_MS;
-    this.dom.pup.classList.add('safe');
+  // stunned pose for STUN_MS of game time; input is ignored (and anything queued is dropped) until it ends
+  stun() {
+    this.stunnedUntil = this.t + STUN_MS;
+    this.queued = null;
+    this.setPose('stunned');
   }
+
+  // Safe from enemies through the stun, then flashing for SAFE_MS once Pup can move again.
+  makeSafe() {
+    this.safeUntil = Math.max(this.t, this.stunnedUntil || 0) + SAFE_MS;
+    if (!this.stunnedUntil) this.dom.pup.classList.add('safe');
+  }
+
 
   flashPose(pose, ms) {
     this.setPose(pose);
-    this.later(ms, () => { if (!this.busy) this.setPose('idle'); });
+    this.later(ms, () => { if (!this.busy && !this.stunnedUntil) this.setPose('idle'); });
   }
 
+  // side views are 1.5 cells wide and up/down views 1.5 cells tall, all at the idle pose's scale
   setPose(pose) {
-    this.dom.pup.style.backgroundImage = `url("${spriteUrl(POSES[pose])}")`;
+    const pup = this.dom.pup;
+    pup.style.backgroundImage = `url("${spriteUrl(POSES[pose])}")`;
+    pup.classList.toggle('wide', pose === 'left' || pose === 'right');
+    pup.classList.toggle('tall', pose === 'up' || pose === 'down');
   }
 
   runQueued() {

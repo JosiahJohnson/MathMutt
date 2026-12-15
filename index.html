@@ -31,7 +31,7 @@
       <button class="btn" data-go="leaders">Leaderboard</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.2</p>
+    <p class="version">Version 1.3</p>
   </section>
 
   <!-- Mode select -->
@@ -67,7 +67,7 @@
       <article class="panel">
         <h3>Watch out</h3>
         <img class="panel-art" src="assets/sprites/dog_stunned.png" alt="">
-        <p>A wrong munch costs a life and removes that cell. After a mistake Pup is safe for 3 seconds. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 at once). Clear a level with no mistakes for a Perfect bonus. Munch quickly for a speed bonus.</p>
+        <p>A wrong munch costs a life and removes that cell. After a mistake Pup is stunned for a second, then flashes and is safe for 3 seconds. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 at once). Clear a level with no mistakes for a Perfect bonus. Munch quickly for a speed bonus.</p>
       </article>
     </div>
     <div class="center-row"><button class="btn big" id="howtoGo">Got it</button></div>
@@ -139,19 +139,12 @@
     </div>
   </div>
 
-  <div class="overlay" id="ovOver" hidden role="dialog" aria-modal="true" aria-labelledby="oTitle" aria-describedby="oScoreLine oLevel">
+  <div class="overlay" id="ovOver" hidden role="dialog" aria-modal="true" aria-labelledby="oTitle" aria-describedby="oScoreLine oLevel oMsg">
     <div class="card">
       <h2 class="over-title" id="oTitle">GAME OVER</h2>
       <p class="final" id="oScoreLine">Score <b id="oScore">0</b></p>
       <p class="muted" id="oLevel"></p>
-      <form id="oForm" class="name-form">
-        <label for="oName">Your name for the leaderboard</label>
-        <div class="name-row">
-          <input id="oName" maxlength="12" minlength="3" autocomplete="off" placeholder="3–12 letters">
-          <button class="btn" type="submit">Save</button>
-        </div>
-        <p class="muted small" id="oMsg"></p>
-      </form>
+      <p class="saved" id="oMsg"></p>
       <div class="stack-btns">
         <button class="btn big" id="oAgain">Play again</button>
         <button class="btn" id="oBoard">View leaderboard</button>

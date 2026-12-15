@@ -26,8 +26,8 @@
    "id": "inequality",
    "name": "Inequality",
    "group": "Number sense",
-   "file": null,
-   "inV1": false
+   "file": "inequality.json",
+   "inV1": true
   },
   {
    "id": "equals",
@@ -40,15 +40,15 @@
    "id": "fractions",
    "name": "Fractions",
    "group": "Arithmetic",
-   "file": null,
-   "inV1": false
+   "file": "fractions.json",
+   "inV1": true
   },
   {
    "id": "decimals",
    "name": "Decimals and percents",
    "group": "Arithmetic",
-   "file": null,
-   "inV1": false
+   "file": "decimals.json",
+   "inV1": true
   },
   {
    "id": "solve",
@@ -68,29 +68,30 @@
    "id": "equivalent",
    "name": "Equivalent expressions",
    "group": "Algebra",
-   "file": null,
-   "inV1": false
+   "file": "equivalent.json",
+   "inV1": true
   },
   {
    "id": "degree",
    "name": "Polynomial degree",
    "group": "Algebra",
-   "file": null,
-   "inV1": false
+   "file": "degree.json",
+   "inV1": true
   },
   {
    "id": "roots",
    "name": "Roots",
    "group": "Algebra",
-   "file": null,
-   "inV1": false
+   "file": "roots.json",
+   "inV1": true
   },
   {
    "id": "mixed",
    "name": "Mixed",
    "group": "Mixed",
    "file": null,
-   "inV1": false
+   "inV1": true,
+   "mixed": true
   }
  ]
 }

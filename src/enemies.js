@@ -11,10 +11,10 @@ export const WARN_MS = 1000;           // red flash before an enemy enters
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level
 export const spawnGapMs = () => 1500 + Math.random() * 2000;
 
-const CAT_CHASE_STEPS = 7;             // the cat gives up and wanders off after this many steps
-const CAT_DISTRACTED = 0.3;            // chance each step that the cat sits still instead of chasing
-const MOLE_STEPS = 12;                 // the mole wanders this many steps, then digs its way out
-const SQUIRREL_HOPS = 10;              // the squirrel hops this many times, then scampers off
+const WOLF_CHASE_STEPS = 7;            // the wolf gives up and wanders off after this many steps
+const WOLF_DISTRACTED = 0.3;           // chance each step that the wolf stops to sniff instead of chasing
+const SASQUATCH_STEPS = 12;            // the sasquatch wanders this many steps, then leaves
+const GOBLIN_HOPS = 10;                // the goblin hops this many times, then sneaks off
 
 // A random entry point just outside one edge, heading straight in.
 function edgeEntry() {
@@ -42,29 +42,35 @@ export function leave(e) {
 }
 
 export const TYPES = {
-  // Walker: crosses the board in a straight line, then leaves.
-  mower: {
-    sprite: 'enemy_mower',
+  // Walker: the wind-up robot marches straight across the board, then leaves.
+  robot: {
+    sprite: 'enemy_robot_right',
+    // one picture per direction of travel (no flipping)
+    sprites: { right: 'enemy_robot_right', left: 'enemy_robot_left', down: 'enemy_robot_down', up: 'enemy_robot_up' },
+    big: true,           // 1.5-cell frame, but the robot itself is drawn smaller than one cell
     unlockLevel: 1,
     pace: 1,
-    hitText: 'Run over by the lawnmower!',
+    hitText: 'Bumped by the robot!',
     spawn: edgeEntry,
     step: straight,
   },
 
-  // Chaser: steps toward Pup one cell at a time, then wanders off.
-  cat: {
-    sprite: 'enemy_cat',
+  // Chaser: the wolf steps toward Pup one cell at a time, then wanders off.
+  wolf: {
+    sprite: 'enemy_wolf_right',
+    // one picture per direction; the back view is 1.5 cells tall
+    sprites: { right: 'enemy_wolf_right', left: 'enemy_wolf_left', down: 'enemy_wolf_down', up: 'enemy_wolf_up' },
+    tall: ['up'],
     unlockLevel: 3,
     pace: 1.6,
     leavesAfterHit: true,
-    hitText: 'Swatted by the cat!',
+    hitText: 'Nipped by the wolf!',
     spawn: edgeEntry,
     step(e, pup) {
       if (!e.entered || e.leaving) return straight(e);
       e.steps = (e.steps ?? 0) + 1;
-      if (e.steps > CAT_CHASE_STEPS) { leave(e); return straight(e); }
-      if (Math.random() < CAT_DISTRACTED) return { c: e.c, r: e.r };   // stops to lick a paw
+      if (e.steps > WOLF_CHASE_STEPS) { leave(e); return straight(e); }
+      if (Math.random() < WOLF_DISTRACTED) return { c: e.c, r: e.r };   // stops to sniff the air
       const dc = pup.c - e.c, dr = pup.r - e.r;
       if (!dc && !dr) return { c: e.c, r: e.r };
       const horizontal = Math.abs(dc) > Math.abs(dr) || (Math.abs(dc) === Math.abs(dr) && Math.random() < 0.5);
@@ -75,18 +81,22 @@ export const TYPES = {
   },
 };
 
-  // Wanderer: moves at random and digs a new value into each empty cell it passes.
-TYPES.mole = {
-  sprite: 'enemy_mole',
+  // Wanderer: the sasquatch moves at random and digs a new value into each empty cell it passes.
+TYPES.sasquatch = {
+  sprite: 'enemy_sasquatch_down',
+  sprites: { right: 'enemy_sasquatch_right', left: 'enemy_sasquatch_left', down: 'enemy_sasquatch_down', up: 'enemy_sasquatch_up' },
+  big: true,             // every view is 1.5 cells square: a little taller than a cell, feet on the cell
+  // crouch and dig for about half a second each time it digs a value into an empty cell
+  digFrames: [['enemy_sasquatch_crouch', 150], ['enemy_sasquatch_dig1', 200], ['enemy_sasquatch_dig2', 200]],
   unlockLevel: 5,
   pace: 1.1,
   digs: true,
-  hitText: 'Tripped over the mole!',
+  hitText: 'Grabbed by the sasquatch!',
   spawn: edgeEntry,
   step(e) {
     if (!e.entered || e.leaving) return straight(e);
     e.steps = (e.steps ?? 0) + 1;
-    if (e.steps > MOLE_STEPS) { leave(e); return straight(e); }
+    if (e.steps > SASQUATCH_STEPS) { leave(e); return straight(e); }
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => {
       const c = e.c + dx, r = e.r + dy;
       return c >= 0 && c < COLS && r >= 0 && r < ROWS;
@@ -99,19 +109,24 @@ TYPES.mole = {
   },
 };
 
-// Swapper: hops to a neighbouring cell (diagonals too), preferring cells that still hold a value,
-// and swaps that value for a different one from the current rule.
-TYPES.squirrel = {
-  sprite: 'enemy_squirrel',
+// Swapper: the goblin hops to a neighbouring cell (diagonals too), preferring cells that still hold a value,
+// and swaps that value for a different one from the current rule, stuffing the old one in its sack.
+TYPES.goblin = {
+  sprite: 'enemy_goblin_down',
+  sprites: { right: 'enemy_goblin_right', left: 'enemy_goblin_left', down: 'enemy_goblin_down', up: 'enemy_goblin_up' },
+  big: true,             // 1.5-cell frame, but the goblin itself is drawn smaller than one cell
+  // holds up the stolen value over its sack for a moment each time it swaps one
+  digFrames: [['enemy_goblin_swap', 450]],
+  frameClass: '',        // the swap picture fits the normal 1.5-cell frame
   unlockLevel: 7,
   pace: 0.9,
   swaps: true,
-  hitText: 'Bonked by the squirrel!',
+  hitText: 'Tripped by the goblin!',
   spawn: edgeEntry,
   step(e, pup, isFull) {
     if (!e.entered || e.leaving) return straight(e);
     e.steps = (e.steps ?? 0) + 1;
-    if (e.steps > SQUIRREL_HOPS) { leave(e); return straight(e); }
+    if (e.steps > GOBLIN_HOPS) { leave(e); return straight(e); }
     const hops = [];
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const c = e.c + dx, r = e.r + dy;

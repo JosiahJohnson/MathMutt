@@ -75,7 +75,7 @@ async function startGame(entry) {
   currentMode = entry;
   let data;
   try {
-    data = await loadMode(entry);
+    data = await loadMode(entry, modeIndex.modes);
   } catch (err) {
     alertBox(err.message);
     return;
@@ -147,30 +147,13 @@ function showOver({ won, score, level }) {
   $('oTitle').classList.toggle('win', won);
   $('oScore').textContent = score.toLocaleString();
   $('oLevel').textContent = won ? 'You cleared all 20 levels.' : `You reached level ${level}.`;
-  const form = $('oForm');
-  form.hidden = !lb.qualifies(currentMode.id, score);
-  form.dataset.score = score;
-  form.dataset.level = level;
-  form.querySelector('button').disabled = false;
-  $('oName').disabled = false;
-  $('oName').value = load('lastName', '');
-  $('oMsg').textContent = '';
-  newEntryId = null;
+  // scores go on the local leaderboard automatically, with the date; no name needed
+  newEntryId = lb.qualifies(currentMode.id, score) ? lb.addScore(currentMode.id, { score, level }) : null;
+  const rank = newEntryId ? lb.getBoard(currentMode.id).findIndex(e => e.id === newEntryId) + 1 : 0;
+  $('oMsg').textContent = rank === 1 ? 'New best score!' : rank ? `#${rank} on the leaderboard` : '';
   $('ovOver').hidden = false;
-  (form.hidden ? $('oAgain') : $('oName')).focus();
-}
-$('oForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = $('oName').value.trim();
-  if (name.length < 3 || name.length > 12) { $('oMsg').textContent = 'Use 3 to 12 characters.'; return; }
-  const form = $('oForm');
-  newEntryId = lb.addScore(currentMode.id, { name, score: +form.dataset.score, level: +form.dataset.level });
-  save('lastName', name);
-  $('oMsg').textContent = 'Saved to the leaderboard.';
-  $('oName').disabled = true;
-  form.querySelector('button').disabled = true;
   $('oAgain').focus();
-});
+}
 $('oAgain').addEventListener('click', () => startGame(currentMode));
 $('oBoard').addEventListener('click', () => {
   $('ovOver').hidden = true;
@@ -191,7 +174,7 @@ function drawLeaders() {
   $('lbList').replaceChildren(...rows.map((r, i) => {
     const li = document.createElement('li');
     if (r.id === newEntryId) li.className = 'new';
-    const parts = [['rank', `${i + 1}.`], ['who', r.name], ['pts', r.score.toLocaleString()], ['when', `Level ${r.level} · ${r.date}`]];
+    const parts = [['rank', `${i + 1}.`], ['pts', r.score.toLocaleString()], ['when', `${r.date} · level ${r.level}`]];
     for (const [cls, text] of parts) {
       const span = document.createElement('span');
       span.className = cls;
@@ -220,20 +203,21 @@ function drawModes() {
     for (const m of modes) {
       const b = document.createElement('button');
       b.className = 'btn mode-btn';
-      b.disabled = !m.file;
+      const ready = Boolean(m.file || m.mixed);
+      b.disabled = !ready;
       const name = document.createElement('span');
       name.textContent = m.name;
       const note = document.createElement('small');
-      note.textContent = m.file ? `Best: ${lb.getHi(m.id).toLocaleString()}` : 'Coming soon';
+      note.textContent = ready ? `Best: ${lb.getHi(m.id).toLocaleString()}` : 'Coming soon';
       b.append(name, note);
-      b.setAttribute('aria-label', m.file ? `${m.name}, best score ${lb.getHi(m.id)}` : `${m.name}, coming soon`);
+      b.setAttribute('aria-label', ready ? `${m.name}, best score ${lb.getHi(m.id)}` : `${m.name}, coming soon`);
       b.addEventListener('click', () => pickMode(m));
       grid.append(b);
     }
     sec.append(h, grid);
     return sec;
   }));
-  $('lbMode').replaceChildren(...modeIndex.modes.filter(m => m.file).map(m => new Option(m.name, m.id)));
+  $('lbMode').replaceChildren(...modeIndex.modes.filter(m => m.file || m.mixed).map(m => new Option(m.name, m.id)));
 }
 document.querySelector('[data-go="modes"]').addEventListener('click', () => modeIndex && drawModes());
 
