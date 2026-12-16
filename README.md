@@ -1,12 +1,12 @@
-# Polynomial Pup
+# Math Mutt
+
+**[Play Math Mutt in your browser](https://josiahjohnson.github.io/MathMutt/)**
 
 A pixel-art maths arcade game. Guide Pup around a backyard grid, eat the numbers and expressions that fit the rule, and dodge the robot, wolf, sasquatch and goblin.
 
-Play at [https://josiahjohnson.github.io/PolynomialPup/](https://josiahjohnson.github.io/PolynomialPup/)
+![Math Mutt on desktop: Pup on a lawn grid of algebra expressions, with a wolf and a robot on the board](docs/screenshot-desktop.png)
 
-![Polynomial Pup on desktop: Pup on a lawn grid of algebra expressions, with a wolf and a robot on the board](docs/screenshot-desktop.png)
-
-<img src="docs/screenshot-phone.png" alt="Polynomial Pup on a phone in Multiples mode" width="300">
+<img src="docs/screenshot-phone.png" alt="Math Mutt on a phone in Multiples mode" width="300">
 
 ## How to play
 
@@ -117,4 +117,3 @@ For debugging, open the game with `?debug` on the URL to reach the game object a
 ## Credits
 
 - Headings use [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and all other text uses [Atkinson Hyperlegible](https://fonts.google.com/specimen/Atkinson+Hyperlegible), both loaded from Google Fonts under the SIL Open Font License.
-- Sprites are placeholders until the final art is drawn.

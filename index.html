@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Polynomial Pup</title>
-<meta name="claude:search" content="Polynomial Pup is a pixel-art maths arcade game. A black-and-white dog moves around a 6 by 5 backyard lawn grid and eats the numbers or algebra expressions that match the level's rule, such as multiples of 6 or expressions equal to 7 when x is 2. Works with arrow keys on desktop and swipe and tap on phones. A take on classic educational number-eating games.">
+<title>Math Mutt</title>
+<meta name="claude:search" content="Math Mutt is a pixel-art maths arcade game. A black-and-white dog moves around a 6 by 5 backyard lawn grid and eats the numbers or algebra expressions that match the level's rule, such as multiples of 6 or expressions equal to 7 when x is 2. Works with arrow keys on desktop and swipe and tap on phones. A take on classic educational number-eating games.">
 <meta name="theme-color" content="#2f5f34">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pup">
+<meta name="apple-mobile-web-app-title" content="Math Mutt">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +23,7 @@
   <!-- Main menu -->
   <section id="menu" class="screen center">
     <img class="hero" src="assets/sprites/dog_idle.png" alt="Pup, a black-and-white dog">
-    <h1 tabindex="-1">Polynomial Pup</h1>
+    <h1 tabindex="-1">Math Mutt</h1>
     <p class="tag">Eat the numbers that fit the rule. Dodge everything else.</p>
     <nav class="stack-btns">
       <button class="btn big" data-go="modes">Play</button>
@@ -31,7 +31,18 @@
       <button class="btn" data-go="leaders">Leaderboard</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.3</p>
+    <p class="version">Version 1.4</p>
+    <div class="debug-panel" id="debugPanel" hidden>
+      <h2>Debug</h2>
+      <div class="dbg-row">
+        <span id="dbgLabel">Start at level</span>
+        <button class="btn dbg-step" id="dbgDown" aria-label="Lower starting level">−</button>
+        <output id="dbgLevel" aria-labelledby="dbgLabel" aria-live="polite" tabindex="-1">1</output>
+        <button class="btn dbg-step" id="dbgUp" aria-label="Raise starting level">+</button>
+      </div>
+      <p class="dbg-note">Pick a mode with Play. Games that start past level 1 don't save scores.</p>
+      <button class="btn dbg-hide" id="dbgHide">Hide debug menu</button>
+    </div>
   </section>
 
   <!-- Mode select -->
@@ -85,7 +96,7 @@
 
   <!-- Game -->
   <section id="game" class="screen game" hidden>
-    <h1 class="g-title" tabindex="-1"><img src="assets/sprites/dog_idle.png" alt=""><span>Polynomial Pup</span></h1>
+    <h1 class="g-title" tabindex="-1"><img src="assets/sprites/dog_idle.png" alt=""><span>Math Mutt</span></h1>
     <div class="g-stats wood">
       <button class="pause-btn m-only" data-pause aria-label="Pause"></button>
       <div class="stat"><small>Score</small><b id="sScore">0</b></div>
@@ -121,6 +132,7 @@
       <div class="stack-btns">
         <button class="btn big" id="pResume">Resume</button>
         <button class="btn" id="pRestart">Restart</button>
+        <button class="btn" id="pModes">Change mode</button>
         <button class="btn" id="pMenu">Main menu</button>
       </div>
     </div>
@@ -147,6 +159,7 @@
       <p class="saved" id="oMsg"></p>
       <div class="stack-btns">
         <button class="btn big" id="oAgain">Play again</button>
+        <button class="btn" id="oModes">Change mode</button>
         <button class="btn" id="oBoard">View leaderboard</button>
         <button class="btn" id="oMenu">Main menu</button>
       </div>

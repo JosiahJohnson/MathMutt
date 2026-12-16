@@ -112,20 +112,22 @@ for (const m of index.modes) {
       const at = `${where} band ${b.levels}`;
       if (data.id === 'multiples') {
         if (!b.n?.length) fail(at, 'no n values');
-        for (const n of b.n) if (b.max / n < 4) fail(at, `n=${n} has too few multiples up to ${b.max}`);
+        if (b.times) { if (b.times < 4) fail(at, 'times must be at least 4'); }
+        else for (const n of b.n) if (b.max / n < 4) fail(at, `n=${n} has too few multiples up to ${b.max}`);
       } else if (data.id === 'factors') {
         if (!b.n?.length) fail(at, 'no n values');
         for (const n of b.n) {
           let k = 0;
-          for (let d = 1; d <= n; d++) if (n % d === 0) k++;
-          if (k < 6) fail(at, `${n} has only ${k} factors (need 6 or more)`);
+          const cap = b.maxCell ?? n;
+          for (let d = 1; d <= Math.min(n, cap); d++) if (n % d === 0) k++;
+          if (k < (b.maxCell ? 5 : 6)) fail(at, `${n} has only ${k} factors${b.maxCell ? ` up to ${cap}` : ''}`);
         }
       } else if (data.id === 'primes') {
         if (!(b.max >= 20)) fail(at, 'max must be at least 20');
       } else if (newGenerated[data.id]) {
         newGenerated[data.id](b, at);
       } else fail(at, `no generator check for mode "${data.id}"`);
-      const biggest = Math.max(b.max ?? 0, ...(b.n ?? [0]));
+      const biggest = Math.max(b.max ?? 0, ...(b.n ?? [0]).map(n => n * (b.times ?? 1)));
       if (String(biggest + 2).length > 7) fail(at, 'numbers too long for a cell');
     }
     continue;

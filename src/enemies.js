@@ -11,10 +11,13 @@ export const WARN_MS = 1000;           // red flash before an enemy enters
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level
 export const spawnGapMs = () => 1500 + Math.random() * 2000;
 
-const WOLF_CHASE_STEPS = 7;            // the wolf gives up and wanders off after this many steps
-const WOLF_DISTRACTED = 0.3;           // chance each step that the wolf stops to sniff instead of chasing
+const WOLF_CHASE_STEPS = 10;           // the wolf gives up and wanders off after this many steps
+const WOLF_DISTRACTED = 0.15;          // chance each step that the wolf stops to sniff instead of chasing
 const SASQUATCH_STEPS = 12;            // the sasquatch wanders this many steps, then leaves
+const SASQUATCH_DIGS = 2;              // most cells he digs into per visit; after that he just wanders
+const SASQUATCH_DIG_CHANCE = 0.5;      // chance he stops to dig on each empty cell he lands on
 const GOBLIN_HOPS = 10;                // the goblin hops this many times, then sneaks off
+const GOBLIN_SWAP_CHANCE = 0.5;        // chance he stops to swap on each cell with a value he lands on
 
 // A random entry point just outside one edge, heading straight in.
 function edgeEntry() {
@@ -62,7 +65,7 @@ export const TYPES = {
     sprites: { right: 'enemy_wolf_right', left: 'enemy_wolf_left', down: 'enemy_wolf_down', up: 'enemy_wolf_up' },
     tall: ['up'],
     unlockLevel: 3,
-    pace: 1.6,
+    pace: 1.2,           // steps a little slower than the robot
     leavesAfterHit: true,
     hitText: 'Nipped by the wolf!',
     spawn: edgeEntry,
@@ -86,8 +89,13 @@ TYPES.sasquatch = {
   sprite: 'enemy_sasquatch_down',
   sprites: { right: 'enemy_sasquatch_right', left: 'enemy_sasquatch_left', down: 'enemy_sasquatch_down', up: 'enemy_sasquatch_up' },
   big: true,             // every view is 1.5 cells square: a little taller than a cell, feet on the cell
-  // crouch and dig for about half a second each time it digs a value into an empty cell
-  digFrames: [['enemy_sasquatch_crouch', 150], ['enemy_sasquatch_dig1', 200], ['enemy_sasquatch_dig2', 200]],
+  // on an empty cell he stands still for a moment, then shows one dig picture; the new value appears halfway through it.
+  // null = keep the current picture. He doesn't move until the dig is over.
+  digFrames: [[null, 400], ['enemy_sasquatch_dig1', 700]],
+  digsAtEnd: true,
+  digAt: 400 + 350,      // ms after he stops: the value appears halfway through the dig picture
+  maxDigs: SASQUATCH_DIGS,
+  digChance: SASQUATCH_DIG_CHANCE,
   unlockLevel: 5,
   pace: 1.1,
   digs: true,
@@ -115,8 +123,12 @@ TYPES.goblin = {
   sprite: 'enemy_goblin_down',
   sprites: { right: 'enemy_goblin_right', left: 'enemy_goblin_left', down: 'enemy_goblin_down', up: 'enemy_goblin_up' },
   big: true,             // 1.5-cell frame, but the goblin itself is drawn smaller than one cell
-  // holds up the stolen value over its sack for a moment each time it swaps one
-  digFrames: [['enemy_goblin_swap', 450]],
+  // on a cell with a value he stands still for a moment, then holds up the stolen value over his sack;
+  // the new value appears halfway through that picture. null = keep the current picture. He doesn't move meanwhile.
+  digFrames: [[null, 400], ['enemy_goblin_swap', 700]],
+  swapsAtEnd: true,
+  swapAt: 400 + 350,     // ms after he stops: the value changes halfway through the swap picture
+  swapChance: GOBLIN_SWAP_CHANCE,
   frameClass: '',        // the swap picture fits the normal 1.5-cell frame
   unlockLevel: 7,
   pace: 0.9,

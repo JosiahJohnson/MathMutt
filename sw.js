@@ -1,6 +1,6 @@
-// Service worker: lets Polynomial Pup run offline once it has been opened.
+// Service worker: lets Math Mutt run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'pup-1.3.10';
+const VERSION = 'mutt-1.4.13';
 const FILES = [
   "./",
   "index.html",
@@ -17,9 +17,7 @@ const FILES = [
   "assets/sprites/dog_walk_left.png",
   "assets/sprites/dog_walk_right.png",
   "assets/sprites/dog_walk_up.png",
-  "assets/sprites/enemy_sasquatch_crouch.png",
   "assets/sprites/enemy_sasquatch_dig1.png",
-  "assets/sprites/enemy_sasquatch_dig2.png",
   "assets/sprites/enemy_sasquatch_down.png",
   "assets/sprites/enemy_sasquatch_left.png",
   "assets/sprites/enemy_sasquatch_right.png",

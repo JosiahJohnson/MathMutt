@@ -1,5 +1,5 @@
 // Small localStorage wrapper. Storage can be missing or full, so every call is guarded.
-const PREFIX = 'pup.';
+const PREFIX = 'pup.';           // kept from the old name so saved scores carry over
 
 export function load(key, fallback) {
   try {

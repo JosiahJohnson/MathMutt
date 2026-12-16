@@ -70,27 +70,32 @@ export const generators = {
   multiples(band, last) {
     const choices = band.n.length > 1 ? band.n.filter(n => `n${n}` !== last) : band.n;
     const n = choices[rand(choices.length)];
+    // easy bands stick to the times table: multiples of 3 go up to 3 × 10 = 30, and nothing on the board is bigger
+    const max = band.times ? n * band.times : band.max;
+    const top = band.times ? max : max + 2;
     const good = [];
-    for (let v = n; v <= band.max; v += n) good.push(v);
+    for (let v = n; v <= max; v += n) good.push(v);
     const bad = new Set();
     // near misses: one or two away from a multiple, and multiples of neighbouring numbers
     for (const g of good) for (const d of [-2, -1, 1, 2]) {
       const v = g + d;
-      if (v > 1 && v <= band.max + 2 && v % n !== 0) bad.add(v);
+      if (v > 1 && v <= top && v % n !== 0) bad.add(v);
     }
-    for (const m of [n - 1, n + 1]) if (m > 1) for (let v = m; v <= band.max; v += m) if (v % n !== 0) bad.add(v);
+    for (const m of [n - 1, n + 1]) if (m > 1) for (let v = m; v <= max; v += m) if (v % n !== 0) bad.add(v);
     return { vars: { n }, good, bad: [...bad] };
   },
 
   factors(band, last) {
     const choices = band.n.length > 1 ? band.n.filter(n => `n${n}` !== last) : band.n;
     const n = choices[rand(choices.length)];
+    // easy bands only put numbers up to maxCell (10) on the board: factors of 24 are then 1, 2, 3, 4, 6 and 8
+    const cap = Math.min(band.maxCell ?? n, n);
     const good = [];
-    for (let d = 1; d <= n; d++) if (n % d === 0) good.push(d);
+    for (let d = 1; d <= cap; d++) if (n % d === 0) good.push(d);
     const bad = new Set();
     // near misses: next to a factor, or multiples of a small factor that don't divide n
-    for (const g of good) for (const d of [-1, 1, 2]) { const v = g + d; if (v > 1 && v < n && n % v) bad.add(v); }
-    for (const f of [2, 3, 5]) for (let v = f; v < n; v += f) if (n % v) bad.add(v);
+    for (const g of good) for (const d of [-1, 1, 2]) { const v = g + d; if (v > 1 && v < n && v <= cap && n % v) bad.add(v); }
+    for (const f of [2, 3, 5]) for (let v = f; v < n && v <= cap; v += f) if (n % v) bad.add(v);
     return { vars: { n }, good, bad: [...bad] };
   },
 
@@ -217,6 +222,13 @@ function fromPool(pool) {
 
 // One new cell for the sasquatch or goblin: right about 40% of the time,
 // and never the same text as `avoid` (so a swap always changes something).
+// The goblin's swap: a right answer becomes a different right answer and a wrong one a different wrong one,
+// so the number of answers left to eat never changes. Returns null if there's nothing else of that kind.
+export function swapCell(pool, old) {
+  const list = (old.correct ? pool.correct : pool.wrong).filter(c => c.text !== old.text);
+  return list.length ? { ...list[rand(list.length)] } : null;
+}
+
 export function digCell(pool, avoid) {
   for (let tries = 0; tries < 10; tries++) {
     const list = Math.random() < 0.4 ? pool.correct : pool.wrong;

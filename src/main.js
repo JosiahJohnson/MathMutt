@@ -86,7 +86,7 @@ async function startGame(entry) {
   history = ['menu', 'modes'];
   document.activeElement?.blur();
   show('game');
-  game.start(entry, data);
+  game.start(entry, data, debugOn ? debugLevel : 1);
 }
 
 function pickMode(entry) {
@@ -116,6 +116,8 @@ document.querySelectorAll('[data-pause]').forEach(b => b.addEventListener('click
 $('pResume').addEventListener('click', resume);
 $('pRestart').addEventListener('click', () => startGame(currentMode));
 $('pMenu').addEventListener('click', () => { $('ovPause').hidden = true; game.stop(); history = []; show('menu'); });
+// leave this game for mode select; Back from there goes to the main menu
+$('pModes').addEventListener('click', () => { $('ovPause').hidden = true; game.stop(); history = ['menu']; if (modeIndex) drawModes(); show('modes'); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && screen === 'game' && !anyOverlay()) pauseGame();
 });
@@ -148,9 +150,11 @@ function showOver({ won, score, level }) {
   $('oScore').textContent = score.toLocaleString();
   $('oLevel').textContent = won ? 'You cleared all 20 levels.' : `You reached level ${level}.`;
   // scores go on the local leaderboard automatically, with the date; no name needed
-  newEntryId = lb.qualifies(currentMode.id, score) ? lb.addScore(currentMode.id, { score, level }) : null;
+  // games started past level 1 from the debug menu are practice: not saved
+  const counts = game.startLevel === 1;
+  newEntryId = counts && lb.qualifies(currentMode.id, score) ? lb.addScore(currentMode.id, { score, level }) : null;
   const rank = newEntryId ? lb.getBoard(currentMode.id).findIndex(e => e.id === newEntryId) + 1 : 0;
-  $('oMsg').textContent = rank === 1 ? 'New best score!' : rank ? `#${rank} on the leaderboard` : '';
+  $('oMsg').textContent = !counts ? `Debug start at level ${game.startLevel}: score not saved` : rank === 1 ? 'New best score!' : rank ? `#${rank} on the leaderboard` : '';
   $('ovOver').hidden = false;
   $('oAgain').focus();
 }
@@ -162,6 +166,8 @@ $('oBoard').addEventListener('click', () => {
   go('leaders');
 });
 $('oMenu').addEventListener('click', () => { $('ovOver').hidden = true; history = []; show('menu'); });
+// pick another mode after a game; Back from mode select goes to the main menu
+$('oModes').addEventListener('click', () => { $('ovOver').hidden = true; history = ['menu']; if (modeIndex) drawModes(); show('modes'); });
 
 // ---------- leaderboard screen ----------
 function drawLeaders() {
@@ -257,3 +263,43 @@ try {
 
 // test hook: open the page with ?debug to reach the game object from the console
 if (new URLSearchParams(location.search).has('debug')) window.pupGame = game;
+
+// ---------- debug menu ----------
+// Hidden on the main menu until the player swipes up, up, down, down, left, right, left, right
+// (or presses those arrow keys). It picks the starting level; such games don't save scores.
+const CODE = ['u', 'u', 'd', 'd', 'l', 'r', 'l', 'r'];
+let debugOn = load('debug', false);
+let debugLevel = 1;
+let entered = [];
+function drawDebug() {
+  $('debugPanel').hidden = !debugOn;
+  $('menu').classList.toggle('code-watch', !debugOn);
+  $('dbgLevel').textContent = debugLevel;
+  $('dbgDown').disabled = debugLevel <= 1;
+  $('dbgUp').disabled = debugLevel >= 20;
+}
+function codeStep(d) {
+  if (screen !== 'menu' || debugOn) return;
+  entered = [...entered, d].slice(-CODE.length);
+  if (entered.join() === CODE.join()) {
+    debugOn = true; save('debug', true); entered = [];
+    drawDebug();
+    game.announce('Debug menu unlocked.');
+    $('dbgLevel').focus?.();
+  }
+}
+const ARROWS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
+window.addEventListener('keydown', e => { if (ARROWS[e.key]) codeStep(ARROWS[e.key]); });
+let swipeFrom = null;
+$('menu').addEventListener('pointerdown', e => { swipeFrom = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+$('menu').addEventListener('pointerup', e => {
+  if (!swipeFrom || e.pointerId !== swipeFrom.id) return;
+  const dx = e.clientX - swipeFrom.x, dy = e.clientY - swipeFrom.y;
+  swipeFrom = null;
+  if (Math.hypot(dx, dy) < 24) return;
+  codeStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
+});
+$('dbgDown').addEventListener('click', () => { debugLevel = Math.max(1, debugLevel - 1); drawDebug(); });
+$('dbgUp').addEventListener('click', () => { debugLevel = Math.min(20, debugLevel + 1); drawDebug(); });
+$('dbgHide').addEventListener('click', () => { debugOn = false; debugLevel = 1; save('debug', false); drawDebug(); });
+drawDebug();

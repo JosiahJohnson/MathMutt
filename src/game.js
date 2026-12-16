@@ -1,5 +1,5 @@
 // Game state, rules of play and drawing the board.
-import { COLS, ROWS, CELLS, buildLevel, digCell } from './rules.js';
+import { COLS, ROWS, CELLS, buildLevel, digCell, swapCell } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
 import { TYPES, typesFor, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
@@ -91,18 +91,19 @@ export class Game {
   }
 
   // ---------- run control ----------
-  start(mode, data) {
+  // startLevel > 1 comes from the debug menu; such games don't save scores
+  start(mode, data, startLevel = 1) {
     this.clearTimers();
     Object.assign(this, {
-      mode, data, level: 1, score: 0, lives: START_LIVES,
+      mode, data, level: startLevel, startLevel, score: 0, lives: START_LIVES,
       usedRules: new Set(), pos: { c: 2, r: 2 }, busy: false, queued: null,
       running: true, paused: false, locked: false, safeUntil: 0,
       livesEarned: 0, nextLifeAt: LIFE_AT[0],
     });
     this.clearEnemies();
     this.hi = getHi(mode.id);
-    this.loadLevel(buildLevel(data, 1, this.usedRules));
-    this.announce(`Level 1. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
+    this.loadLevel(buildLevel(data, startLevel, this.usedRules));
+    this.announce(`Level ${startLevel}. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
     this.setPose('idle');
     this.dom.pup.classList.remove('safe');
     this.placePup(true);
@@ -218,7 +219,7 @@ export class Game {
   end(won) {
     this.running = false;
     this.locked = true;
-    setHi(this.mode.id, this.score);
+    if (this.startLevel === 1) setHi(this.mode.id, this.score);
     this.hooks.onGameOver({ won, score: this.score, level: this.level });
   }
 
@@ -239,6 +240,7 @@ export class Game {
     for (const e of this.enemies) this.animateDig(e);
     for (const e of [...this.enemies]) {
       if (this.t < e.nextStep) continue;
+      if (e.digStart != null) continue;   // still digging or swapping: wait for the picture to finish
       const ms = stepMs(this.level) * TYPES[e.type].pace;
       if (e.warn) {
         // warning over: show the enemy just outside the fence, then roll in shortly after
@@ -253,8 +255,22 @@ export class Game {
       moved = true;
       if (onBoard(e)) {
         e.entered = true;
-        if (TYPES[e.type].digs && this.dig(e.r * COLS + e.c)) e.digStart = this.t;
-        if (TYPES[e.type].swaps && this.swap(e.r * COLS + e.c) && TYPES[e.type].digFrames) e.digStart = this.t;
+        const T = TYPES[e.type], here = e.r * COLS + e.c;
+        if (T.digs && T.digsAtEnd) {
+          // stop on an empty cell, play the dig, and fill the cell at the end (see animateDig)
+          if (this.cells[here].state !== 'full' && this.pool && (e.digs ?? 0) < (T.maxDigs ?? Infinity) && Math.random() < (T.digChance ?? 1)) {
+            e.digs = (e.digs ?? 0) + 1;
+            e.digStart = this.t; e.digCell = here;
+            e.nextStep = Math.max(e.nextStep, this.t + T.digFrames.reduce((sum, [, ms]) => sum + ms, 0));
+          }
+        } else if (T.digs && this.dig(here)) e.digStart = this.t;
+        if (T.swaps && T.swapsAtEnd) {
+          // stop on a full cell, play the swap pose, and swap the value at the end (see animateDig)
+          if (this.cells[here].state === 'full' && this.pool && Math.random() < (T.swapChance ?? 1)) {
+            e.digStart = this.t; e.swapCell = here;
+            e.nextStep = Math.max(e.nextStep, this.t + T.digFrames.reduce((sum, [, ms]) => sum + ms, 0));
+          }
+        } else if (T.swaps && this.swap(here) && T.digFrames) e.digStart = this.t;
       } else if (e.entered) { this.removeEnemy(e, Math.min(ms, 400)); continue; }
     }
     if (moved) { this.drawHot(); this.checkHit(); }
@@ -331,30 +347,42 @@ export class Game {
   animateDig(e) {
     const frames = TYPES[e.type].digFrames;
     if (!frames || e.digStart == null) return;
-    let at = this.t - e.digStart, frame = null;
-    for (const [name, ms] of frames) { if (at < ms) { frame = name; break; } at -= ms; }
-    if (frame) {
-      const cls = TYPES[e.type].frameClass ?? 'digging';      // the sasquatch's dig frames are 2 cells wide
-      if (e.frame !== frame) { e.frame = frame; e.el.style.backgroundImage = `url("${spriteUrl(frame)}")`; if (cls) e.el.classList.add(cls); }
-    } else {
-      e.digStart = null; e.frame = null; e.dir = null;
-      e.el.classList.remove('digging');
-      this.placeEnemy(e);        // puts the walking picture back
+    const elapsed = this.t - e.digStart;
+    const total = frames.reduce((sum, [, ms]) => sum + ms, 0);
+    // the goblin's swap and the sasquatch's dig land partway through the picture (swapAt, digAt); otherwise at the end
+    const swapAt = TYPES[e.type].swapAt ?? total;
+    if (e.swapCell != null && elapsed >= swapAt) { this.swap(e.swapCell); e.swapCell = null; this.drawHot(); }
+    const digAt = TYPES[e.type].digAt ?? total;
+    if (e.digCell != null && elapsed >= digAt) { this.dig(e.digCell); e.digCell = null; this.drawHot(); }
+    if (elapsed < total) {
+      let at = elapsed, frame = null;
+      for (const [name, ms] of frames) { if (at < ms) { frame = name; break; } at -= ms; }
+      // a null frame keeps the walking picture (the sasquatch's pause before he digs)
+      if (frame && e.frame !== frame) {
+        const cls = TYPES[e.type].frameClass ?? 'digging';    // the sasquatch's dig picture is 2 cells wide
+        e.frame = frame; e.el.style.backgroundImage = `url("${spriteUrl(frame)}")`; if (cls) e.el.classList.add(cls);
+      }
+      return;
     }
+    if (e.digCell != null) { this.dig(e.digCell); e.digCell = null; this.drawHot(); }
+    if (e.swapCell != null) { this.swap(e.swapCell); e.swapCell = null; this.drawHot(); }
+    e.digStart = null; e.frame = null; e.dir = null;
+    e.el.classList.remove('digging');
+    this.placeEnemy(e);        // puts the walking picture back
   }
 
-  // the goblin swaps the value in a full cell for a different one from the rule's pool
+  // the goblin swaps the value in a full cell for a different one of the same kind (right for right, wrong for wrong)
   swap(i) {
     const old = this.cells[i];
     if (old.state !== 'full' || !this.pool) return false;
-    this.cells[i] = { ...digCell(this.pool, old.text), state: 'full' };
+    const next = swapCell(this.pool, old);
+    if (!next) return false;
+    this.cells[i] = { ...next, state: 'full' };
     this.drawCell(i);
     const t = this.textEls[i];
     t.classList.remove('swap');
     void t.offsetWidth;
     t.classList.add('swap');
-    // swapping away the last right answer finishes the level
-    if (this.cells.every(c => !c.correct || c.state !== 'full')) this.levelClear();
     return true;
   }
 

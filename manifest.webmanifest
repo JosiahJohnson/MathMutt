@@ -1,6 +1,6 @@
 {
-  "name": "Polynomial Pup",
-  "short_name": "Pup",
+  "name": "Math Mutt",
+  "short_name": "Math Mutt",
   "description": "A pixel-art maths arcade game: eat the answers that fit the rule, dodge the backyard critters.",
   "start_url": "./",
   "scope": "./",
