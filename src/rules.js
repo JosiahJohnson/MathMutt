@@ -101,12 +101,9 @@ export function buildLevel(data, level, usedRules) {
 }
 
 export const generators = {
-  multiples(band, last) {
-    const choices = band.n.length > 1 ? band.n.filter(n => `n${n}` !== last) : band.n;
-    const n = choices[rand(choices.length)];
-    // easy bands stick to the times table: multiples of 3 go up to 3 × 10 = 30, and nothing on the board is bigger
-    const max = band.times ? n * band.times : band.max;
-    const top = band.times || band.capWrong ? max : max + 2;
+  // multiples and factors get their number (band.n) from the mode's pool schedule
+  multiples(band) {
+    const { n, max } = band;            // nothing on the board, right or wrong, is bigger than max
     const good = [];
     // skipFirst: 2 leaves out n and 2n, the easiest ones
     for (let v = n * (1 + (band.skipFirst ?? 0)); v <= max; v += n) good.push(v);
@@ -114,13 +111,13 @@ export const generators = {
     // near misses: one or two away from a multiple, and multiples of neighbouring numbers
     for (let g = n; g <= max; g += n) for (const d of [-2, -1, 1, 2]) {
       const v = g + d;
-      if (v > 1 && v <= top && v % n !== 0) bad.add(v);
+      if (v > 1 && v <= max && v % n !== 0) bad.add(v);
     }
     for (const m of [n - 1, n + 1]) if (m > 1) for (let v = m; v <= max; v += m) if (v % n !== 0) bad.add(v);
     if (!band.nearMiss) return { vars: { n }, good, bad: [...bad] };
     // nearMiss bands: most wrong cells are 1–3 away from a multiple; the rest anything else in range
     const near = [], far = [];
-    for (let v = 2; v <= top; v++) {
+    for (let v = 2; v <= max; v++) {
       if (v % n === 0) continue;
       const off = Math.min(v % n, n - (v % n));
       (off <= 3 ? near : far).push(v);
@@ -129,10 +126,9 @@ export const generators = {
     return { vars: { n }, good, bad: [...nearBag, ...nearBag, ...nearBag, ...far.filter((_, i) => i % 2 === 0)] };
   },
 
-  factors(band, last) {
-    const choices = band.n.length > 1 ? band.n.filter(n => `n${n}` !== last) : band.n;
-    const n = choices[rand(choices.length)];
-    // easy bands only put numbers up to maxCell (10) on the board: factors of 24 are then 1, 2, 3, 4, 6 and 8
+  factors(band) {
+    const { n } = band;
+    // only numbers up to maxCell go on the board: with maxCell 12, factors of 24 are 1, 2, 3, 4, 6, 8 and 12
     const cap = Math.min(band.maxCell ?? n, n);
     const good = [];
     for (let d = 1; d <= cap; d++) if (n % d === 0) good.push(d);
@@ -238,7 +234,7 @@ function generated(data, level, usedRules) {
     usedRules.picks ??= [];
     const n = pickFromPool(data.pool, level, usedRules.picks, data.freshUntil);
     usedRules.picks.push(n);
-    band = { ...band, n: [n] };
+    band = { ...band, n };
   }
   // usedRules.last keeps the previous level's rule so it is not repeated straight away
   const { vars, good, bad, why, ruleText } = make(band, usedRules.last);

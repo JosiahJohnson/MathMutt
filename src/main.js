@@ -14,6 +14,7 @@ let currentMode = null;
 let pendingMode = null;
 let newEntryId = null;
 let boardFromOver = false;
+let updateReady = false;      // a newer version of the game has taken over this page
 
 // ---------- screens ----------
 function show(id) {
@@ -72,6 +73,12 @@ attachInput($('play'), {
 });
 
 async function startGame(entry) {
+  if (updateReady) {
+    // pick up the new version first, then start this mode straight away
+    sessionStorage.setItem('startMode', entry.id);
+    location.reload();
+    return;
+  }
   currentMode = entry;
   let data;
   try {
@@ -236,6 +243,14 @@ function alertBox(text) {
 // Works when the game is served from a normal web host (e.g. GitHub Pages); some viewers block it.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here: play online as usual */ });
+  // A new version took over: this page still runs the old code but would now load the new data files,
+  // which may not match. Reload now, or before the next game if one is being played.
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      updateReady = true;
+      if (screen !== 'game') location.reload();
+    });
+  }
 }
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => {
@@ -257,6 +272,10 @@ try {
   modeIndex = await loadIndex();
   drawModes();
   $('loading').hidden = true;
+  const resume = sessionStorage.getItem('startMode');
+  sessionStorage.removeItem('startMode');
+  const entry = resume && modeIndex.modes.find(m => m.id === resume);
+  if (entry) { history = ['menu']; show('modes'); startGame(entry); }
 } catch (err) {
   alertBox(`${err.message}. Try reloading the page.`);
 }

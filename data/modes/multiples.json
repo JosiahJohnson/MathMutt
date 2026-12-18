@@ -14,10 +14,10 @@
  ],
  "freshUntil": 5,
  "bands": [
-  { "levels": [1, 5], "max": 50, "capWrong": true },
-  { "levels": [6, 9], "max": 90, "capWrong": true },
-  { "levels": [10, 10], "max": 90, "capWrong": true, "nearMiss": true },
-  { "levels": [11, 12], "max": 144, "capWrong": true, "nearMiss": true },
-  { "levels": [13, 20], "max": 144, "capWrong": true, "nearMiss": true, "skipFirst": 2 }
+  { "levels": [1, 5], "max": 50 },
+  { "levels": [6, 9], "max": 90 },
+  { "levels": [10, 10], "max": 90, "nearMiss": true },
+  { "levels": [11, 12], "max": 144, "nearMiss": true },
+  { "levels": [13, 20], "max": 144, "nearMiss": true, "skipFirst": 2 }
  ]
 }

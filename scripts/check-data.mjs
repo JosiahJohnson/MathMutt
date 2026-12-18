@@ -121,7 +121,7 @@ for (const m of index.modes) {
       if (ns.length < 2) fail(at, `only ${ns.length} number(s) in the pool, so a repeat can't be avoided`);
       if (b.correct && !(b.correct[0] >= 1 && b.correct[1] >= b.correct[0] && b.correct[1] < CELLS)) fail(at, 'bad "correct" range');
       for (const n of ns) {
-        const g = generators[data.id]({ ...b, n: [n] });
+        const g = generators[data.id]({ ...b, n });
         if (g.good.length < 4) fail(at, `${n} gives only ${g.good.length} correct values`);
         if (new Set(g.bad).size < 4) fail(at, `${n} gives only ${new Set(g.bad).size} wrong values`);
         for (const v of g.good) if (v <= 0 || (data.id === 'multiples' ? v % n : n % v)) fail(at, `${v} marked correct for ${n}`);
@@ -135,25 +135,12 @@ for (const m of index.modes) {
   if (data.kind === 'generated') {
     for (const b of data.bands) {
       const at = `${where} band ${b.levels}`;
-      if (data.id === 'multiples') {
-        if (!b.n?.length) fail(at, 'no n values');
-        if (b.times) { if (b.times < 4) fail(at, 'times must be at least 4'); }
-        else for (const n of b.n) if (b.max / n < 4) fail(at, `n=${n} has too few multiples up to ${b.max}`);
-      } else if (data.id === 'factors') {
-        if (!b.n?.length) fail(at, 'no n values');
-        for (const n of b.n) {
-          let k = 0;
-          const cap = b.maxCell ?? n;
-          for (let d = 1; d <= Math.min(n, cap); d++) if (n % d === 0) k++;
-          if (k < (b.maxCell ? 5 : 6)) fail(at, `${n} has only ${k} factors${b.maxCell ? ` up to ${cap}` : ''}`);
-        }
-      } else if (data.id === 'primes') {
+      if (data.id === 'primes') {
         if (!(b.max >= 20)) fail(at, 'max must be at least 20');
       } else if (newGenerated[data.id]) {
         newGenerated[data.id](b, at);
       } else fail(at, `no generator check for mode "${data.id}"`);
-      const biggest = Math.max(b.max ?? 0, ...(b.n ?? [0]).map(n => n * (b.times ?? 1)));
-      if (String(biggest + 2).length > 7) fail(at, 'numbers too long for a cell');
+      if (String((b.max ?? 0) + 2).length > 7) fail(at, 'numbers too long for a cell');
     }
     continue;
   }
