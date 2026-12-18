@@ -37,8 +37,42 @@ const fillIn = (template, vars) => template.replace(/\{(\w+)\}/g, (m, k) => (k i
 const bandFor = (data, level) =>
   data.bands.find(b => level >= b.levels[0] && level <= b.levels[1]) ?? data.bands[data.bands.length - 1];
 
-// 11–15 correct cells out of 30 (37–50%).
-const correctCount = () => 11 + rand(5);
+// 11–15 correct cells out of 30 (37–50%) unless the band sets "correct": [min, max].
+const correctCount = (range = [11, 15]) => range[0] + rand(range[1] - range[0] + 1);
+
+// A mode's "pool" lists when numbers join and leave the selection: [{ from: 5, add: [36], remove: [12] }, ...].
+// Returns the numbers in play at a level.
+export function poolAt(schedule, level) {
+  const pool = new Set();
+  for (const step of schedule) {
+    if (step.from > level) break;
+    for (const n of step.add ?? []) pool.add(n);
+    for (const n of step.remove ?? []) pool.delete(n);
+  }
+  return [...pool];
+}
+
+// Picks the next number from the pool. history holds earlier picks, oldest first.
+// Never the same as last level; before level `freshUntil` never a number already used;
+// otherwise numbers never used are most likely, then ones not used in the past three levels.
+export function pickFromPool(schedule, level, history, freshUntil = 0) {
+  const pool = poolAt(schedule, level);
+  const last = history[history.length - 1];
+  let choices = pool.filter(n => n !== last);
+  if (level <= freshUntil) {
+    const fresh = choices.filter(n => !history.includes(n));
+    if (fresh.length) choices = fresh;
+  }
+  if (!choices.length) choices = pool;
+  const weight = n => {
+    const ago = history.length - history.lastIndexOf(n);      // 1 = last level
+    if (!history.includes(n)) return 6;
+    return ago > 3 ? 3 : 1;
+  };
+  let r = Math.random() * choices.reduce((s, n) => s + weight(n), 0);
+  for (const n of choices) if ((r -= weight(n)) < 0) return n;
+  return choices[choices.length - 1];
+}
 
 // Takes n items from a list, using every item once before any repeats.
 function draw(list, n) {
@@ -72,17 +106,27 @@ export const generators = {
     const n = choices[rand(choices.length)];
     // easy bands stick to the times table: multiples of 3 go up to 3 × 10 = 30, and nothing on the board is bigger
     const max = band.times ? n * band.times : band.max;
-    const top = band.times ? max : max + 2;
+    const top = band.times || band.capWrong ? max : max + 2;
     const good = [];
-    for (let v = n; v <= max; v += n) good.push(v);
+    // skipFirst: 2 leaves out n and 2n, the easiest ones
+    for (let v = n * (1 + (band.skipFirst ?? 0)); v <= max; v += n) good.push(v);
     const bad = new Set();
     // near misses: one or two away from a multiple, and multiples of neighbouring numbers
-    for (const g of good) for (const d of [-2, -1, 1, 2]) {
+    for (let g = n; g <= max; g += n) for (const d of [-2, -1, 1, 2]) {
       const v = g + d;
       if (v > 1 && v <= top && v % n !== 0) bad.add(v);
     }
     for (const m of [n - 1, n + 1]) if (m > 1) for (let v = m; v <= max; v += m) if (v % n !== 0) bad.add(v);
-    return { vars: { n }, good, bad: [...bad] };
+    if (!band.nearMiss) return { vars: { n }, good, bad: [...bad] };
+    // nearMiss bands: most wrong cells are 1–3 away from a multiple; the rest anything else in range
+    const near = [], far = [];
+    for (let v = 2; v <= top; v++) {
+      if (v % n === 0) continue;
+      const off = Math.min(v % n, n - (v % n));
+      (off <= 3 ? near : far).push(v);
+    }
+    const nearBag = near.filter(v => v >= good[0] - 3);    // close to the multiples actually on the board
+    return { vars: { n }, good, bad: [...nearBag, ...nearBag, ...nearBag, ...far.filter((_, i) => i % 2 === 0)] };
   },
 
   factors(band, last) {
@@ -188,14 +232,22 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 function generated(data, level, usedRules) {
   const make = generators[data.id];
   if (!make) throw new Error(`No generator for mode "${data.id}"`);
+  let band = bandFor(data, level);
+  if (data.pool) {
+    // the mode's schedule picks the number; the band only sets limits for this level
+    usedRules.picks ??= [];
+    const n = pickFromPool(data.pool, level, usedRules.picks, data.freshUntil);
+    usedRules.picks.push(n);
+    band = { ...band, n: [n] };
+  }
   // usedRules.last keeps the previous level's rule so it is not repeated straight away
-  const { vars, good, bad, why, ruleText } = make(bandFor(data, level), usedRules.last);
+  const { vars, good, bad, why, ruleText } = make(band, usedRules.last);
   usedRules.last = vars.key ?? Object.entries(vars).map(([k, v]) => k + v).join();
   const pool = {
     correct: good.map(v => ({ text: String(v), correct: true })),
     wrong: bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
   };
-  return { rule: ruleText ?? fillIn(data.ruleText, vars), cells: fromPool(pool), pool };
+  return { rule: ruleText ?? fillIn(data.ruleText, vars), cells: fromPool(pool, band.correct), pool };
 }
 
 function authored(data, level, usedRules) {
@@ -215,8 +267,8 @@ function authored(data, level, usedRules) {
   return { rule: rule.text, cells: fromPool(pool), pool };
 }
 
-function fromPool(pool) {
-  const k = correctCount();
+function fromPool(pool, range) {
+  const k = correctCount(range);
   return shuffle([...draw(pool.correct, k), ...draw(pool.wrong, CELLS - k)].map(c => ({ ...c })));
 }
 

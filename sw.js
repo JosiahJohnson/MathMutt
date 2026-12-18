@@ -1,6 +1,6 @@
 // Service worker: lets Math Mutt run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'mutt-1.5.0';
+const VERSION = 'mutt-1.6.0';
 const FILES = [
   "./",
   "index.html",

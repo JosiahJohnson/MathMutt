@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators } from '../src/rules.js';
+import { generators, poolAt, CELLS } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
@@ -106,6 +106,31 @@ for (const m of index.modes) {
     next = b.levels[1] + 1;
   }
   if (next !== 21) fail(where, 'bands must end at level 20');
+
+  if (data.kind === 'generated' && data.pool) {
+    // scheduled modes: check every number in play at every level against that level's band
+    let from = 0;
+    for (const step of data.pool) {
+      if (!(step.from > from)) fail(where, `pool steps must be in level order (step at ${step.from})`);
+      from = step.from;
+    }
+    for (let level = 1; level <= 20; level++) {
+      const b = data.bands.find(x => level >= x.levels[0] && level <= x.levels[1]);
+      const ns = poolAt(data.pool, level);
+      const at = `${where} level ${level}`;
+      if (ns.length < 2) fail(at, `only ${ns.length} number(s) in the pool, so a repeat can't be avoided`);
+      if (b.correct && !(b.correct[0] >= 1 && b.correct[1] >= b.correct[0] && b.correct[1] < CELLS)) fail(at, 'bad "correct" range');
+      for (const n of ns) {
+        const g = generators[data.id]({ ...b, n: [n] });
+        if (g.good.length < 4) fail(at, `${n} gives only ${g.good.length} correct values`);
+        if (new Set(g.bad).size < 4) fail(at, `${n} gives only ${new Set(g.bad).size} wrong values`);
+        for (const v of g.good) if (v <= 0 || (data.id === 'multiples' ? v % n : n % v)) fail(at, `${v} marked correct for ${n}`);
+        for (const v of g.bad) if (v <= 0 || !(data.id === 'multiples' ? v % n : n % v)) fail(at, `${v} marked wrong for ${n}`);
+        for (const v of [...g.good, ...g.bad]) if (String(v).length > 7) fail(at, `"${v}" is too long for a cell`);
+      }
+    }
+    continue;
+  }
 
   if (data.kind === 'generated') {
     for (const b of data.bands) {

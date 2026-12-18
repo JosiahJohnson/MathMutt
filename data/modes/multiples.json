@@ -4,73 +4,20 @@
  "kind": "generated",
  "ruleText": "Multiples of {n}",
  "whyWrong": "{cell} is not a multiple of {n}",
+ "pool": [
+  { "from": 1, "add": [2, 5, 10] },
+  { "from": 3, "add": [3, 4] },
+  { "from": 5, "add": [6, 7, 8, 9] },
+  { "from": 7, "remove": [2, 5, 10] },
+  { "from": 10, "add": [11, 12] },
+  { "from": 13, "remove": [3, 4] }
+ ],
+ "freshUntil": 5,
  "bands": [
-  {
-   "levels": [
-    1,
-    4
-   ],
-   "n": [
-    2,
-    3,
-    5,
-    10
-   ],
-   "times": 10
-  },
-  {
-   "levels": [
-    5,
-    8
-   ],
-   "n": [
-    3,
-    4,
-    6,
-    9
-   ],
-   "times": 10
-  },
-  {
-   "levels": [
-    9,
-    12
-   ],
-   "n": [
-    6,
-    7,
-    8,
-    12
-   ],
-   "max": 150
-  },
-  {
-   "levels": [
-    13,
-    16
-   ],
-   "n": [
-    7,
-    8,
-    9,
-    11,
-    12
-   ],
-   "max": 200
-  },
-  {
-   "levels": [
-    17,
-    20
-   ],
-   "n": [
-    11,
-    12,
-    13,
-    15,
-    17
-   ],
-   "max": 250
-  }
+  { "levels": [1, 5], "max": 50, "capWrong": true },
+  { "levels": [6, 9], "max": 90, "capWrong": true },
+  { "levels": [10, 10], "max": 90, "capWrong": true, "nearMiss": true },
+  { "levels": [11, 12], "max": 144, "capWrong": true, "nearMiss": true },
+  { "levels": [13, 20], "max": 144, "capWrong": true, "nearMiss": true, "skipFirst": 2 }
  ]
 }
