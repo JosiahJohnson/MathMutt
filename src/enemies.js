@@ -1,8 +1,30 @@
 // Enemy types, how many appear per level, and how fast they move.
 import { COLS, ROWS } from './rules.js';
 
-// 1 enemy on levels 1–3, 2 on 4–6, 3 on 7–9, 4 from level 10.
-export const maxEnemies = level => Math.min(4, 1 + Math.floor((level - 1) / 3));
+// Which enemies can be on the board at a level (issue #1). Each entry holds from its level until the next one.
+// max: enemies at once. caps: most of each type at once (a type that isn't listed hasn't arrived yet).
+// oneOf: these types share a single place, so only one of them can be on the board at a time.
+const WAVES = [
+  { from: 1, max: 1, caps: { robot: 1 } },
+  { from: 3, max: 1, caps: { robot: 1, wolf: 1 } },
+  { from: 5, max: 2, caps: { robot: 2, wolf: 1 } },
+  { from: 7, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1 } },
+  { from: 10, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1, goblin: 1 }, oneOf: ['wolf', 'sasquatch', 'goblin'] },
+  { from: 12, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },
+  { from: 20, max: 4, caps: { robot: 3, wolf: 2, sasquatch: 1, goblin: 1 } },
+];
+const waveFor = level => WAVES.findLast(w => level >= w.from) ?? WAVES[0];
+
+export const maxEnemies = level => waveFor(level).max;
+
+// Types that may join the enemies already on the board (a list of their types) at this level.
+export function spawnableTypes(level, current) {
+  const { max, caps, oneOf } = waveFor(level);
+  if (current.length >= max) return [];
+  const count = t => current.filter(c => c === t).length;
+  const sharedTaken = oneOf ? current.some(c => oneOf.includes(c)) : false;
+  return Object.keys(caps).filter(t => count(t) < caps[t] && !(sharedTaken && oneOf.includes(t)));
+}
 
 // Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 20 (the last level).
 export const stepMs = level => Math.round(1200 - (Math.min(level, 20) - 1) * (700 / 19));
@@ -96,7 +118,7 @@ TYPES.sasquatch = {
   digAt: 400 + 350,      // ms after he stops: the value appears halfway through the dig picture
   maxDigs: SASQUATCH_DIGS,
   digChance: SASQUATCH_DIG_CHANCE,
-  unlockLevel: 5,
+  unlockLevel: 7,
   pace: 1.1,
   digs: true,
   hitText: 'Grabbed by the sasquatch!',
@@ -130,7 +152,7 @@ TYPES.goblin = {
   swapAt: 400 + 350,     // ms after he stops: the value changes halfway through the swap picture
   swapChance: GOBLIN_SWAP_CHANCE,
   frameClass: '',        // the swap picture fits the normal 1.5-cell frame
-  unlockLevel: 7,
+  unlockLevel: 10,
   pace: 0.9,
   swaps: true,
   hitText: 'Tripped by the goblin!',
@@ -154,6 +176,3 @@ TYPES.goblin = {
 };
 
 export const onBoard = e => e.c >= 0 && e.c < COLS && e.r >= 0 && e.r < ROWS;
-
-// Enemy types available at a level.
-export const typesFor = level => Object.entries(TYPES).filter(([, t]) => level >= t.unlockLevel).map(([id]) => id);

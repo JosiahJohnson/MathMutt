@@ -50,10 +50,17 @@ The game works with a keyboard alone and with screen readers, which announce the
 | --- | --- | --- |
 | Robot | Level 1 | Marches straight across a row or column |
 | Wolf | Level 3 | Stalks Pup one cell at a time, then wanders off |
-| Sasquatch | Level 5 | Wanders and digs new values into empty cells |
-| Goblin | Level 7 | Hops around, diagonals included, swapping the values it lands on |
+| Sasquatch | Level 7 | Wanders and digs new values into empty cells |
+| Goblin | Level 10 | Hops around, diagonals included, swapping the values it lands on |
 
-Every enemy is announced by a red flash on the fence where it will come in. There is one enemy at a time on levels 1–3, rising to four from level 10.
+Every enemy is announced by a red flash on the fence where it will come in. How many can be on the board at once:
+
+| Levels | At once | Limits |
+| --- | --- | --- |
+| 1–4 | 1 | |
+| 5–11 | 2 | Only robots can come two at a time; on 10–11 just one wolf, sasquatch or goblin |
+| 12–19 | 3 | Up to 2 robots and 2 wolves; 1 sasquatch and 1 goblin |
+| 20 | 4 | Up to 3 robots and 2 wolves; 1 sasquatch and 1 goblin |
 
 ## Running it
 

@@ -1,7 +1,7 @@
 // Game state, rules of play and drawing the board.
 import { COLS, ROWS, CELLS, buildLevel, digCell, swapCell } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
-import { TYPES, typesFor, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
+import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
 const MAX_LEVEL = 20;
 const START_LIVES = 3;
@@ -276,13 +276,17 @@ export class Game {
     if (moved) { this.drawHot(); this.checkHit(); }
   }
 
-  // adds one enemy of a type not already on the board; returns false if every unlocked type is out
+  // adds one enemy of a type the level's limits allow; returns false if none can join right now
   spawn(forceType) {
-    const onBoardNow = new Set(this.enemies.map(e => e.type));
-    const types = typesFor(this.level).filter(t => !onBoardNow.has(t));
+    const types = spawnableTypes(this.level, this.enemies.map(e => e.type));
     if (!forceType && !types.length) return false;
     const type = forceType ?? types[Math.floor(Math.random() * types.length)];
-    const e = { type, ...TYPES[type].spawn(), nextStep: this.t + WARN_MS, entered: false };
+    // don't come in at the same spot as an enemy already on its way in
+    let entry = TYPES[type].spawn();
+    for (let tries = 0; tries < 8 && this.enemies.some(o => !o.entered && o.c === entry.c && o.r === entry.r); tries++) {
+      entry = TYPES[type].spawn();
+    }
+    const e = { type, ...entry, nextStep: this.t + WARN_MS, entered: false };
     e.face = e.dx < 0 ? -1 : 1;
     e.el = document.createElement('div');
     e.el.className = 'enemy';
