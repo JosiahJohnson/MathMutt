@@ -8,10 +8,10 @@ const WAVES = [
   { from: 1, max: 1, caps: { robot: 1 } },
   { from: 3, max: 1, caps: { robot: 1, wolf: 1 } },
   { from: 5, max: 2, caps: { robot: 2, wolf: 1 } },
-  { from: 7, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1 } },
-  { from: 10, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1, goblin: 1 }, oneOf: ['wolf', 'sasquatch', 'goblin'] },
-  { from: 12, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },
-  { from: 20, max: 4, caps: { robot: 3, wolf: 2, sasquatch: 1, goblin: 1 } },    // to the last level
+  { from: 8, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1 } },
+  { from: 13, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1, goblin: 1 }, oneOf: ['wolf', 'sasquatch', 'goblin'] },
+  { from: 16, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },
+  { from: 21, max: 4, caps: { robot: 3, wolf: 2, sasquatch: 1, goblin: 1 } },    // to the last level
 ];
 const waveFor = level => WAVES.findLast(w => level >= w.from) ?? WAVES[0];
 
@@ -118,7 +118,7 @@ TYPES.sasquatch = {
   digAt: 400 + 350,      // ms after he stops: the value appears halfway through the dig picture
   maxDigs: SASQUATCH_DIGS,
   digChance: SASQUATCH_DIG_CHANCE,
-  unlockLevel: 7,
+  unlockLevel: 8,
   pace: 1.1,
   digs: true,
   hitText: 'Grabbed by the sasquatch!',
@@ -152,7 +152,7 @@ TYPES.goblin = {
   swapAt: 400 + 350,     // ms after he stops: the value changes halfway through the swap picture
   swapChance: GOBLIN_SWAP_CHANCE,
   frameClass: '',        // the swap picture fits the normal 1.5-cell frame
-  unlockLevel: 10,
+  unlockLevel: 13,
   pace: 0.9,
   swaps: true,
   hitText: 'Tripped by the goblin!',
