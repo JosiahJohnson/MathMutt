@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators, poolAt, CELLS } from '../src/rules.js';
+import { generators, poolAt, CELLS, MAX_LEVEL } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
@@ -99,13 +99,13 @@ for (const m of index.modes) {
   const where = m.file;
   if (data.version !== 1) fail(where, 'version must be 1');
   if (data.id !== m.id) fail(where, `id "${data.id}" does not match index "${m.id}"`);
-  // bands must cover levels 1–20 without gaps
+  // bands must cover every level, 1 to MAX_LEVEL, without gaps
   let next = 1;
   for (const b of data.bands) {
     if (b.levels[0] !== next) fail(where, `bands leave a gap before level ${b.levels[0]}`);
     next = b.levels[1] + 1;
   }
-  if (next !== 21) fail(where, 'bands must end at level 20');
+  if (next !== MAX_LEVEL + 1) fail(where, `bands must end at level ${MAX_LEVEL}`);
 
   if (data.kind === 'generated' && data.pool) {
     // scheduled modes: check every number in play at every level against that level's band
@@ -114,7 +114,7 @@ for (const m of index.modes) {
       if (!(step.from > from)) fail(where, `pool steps must be in level order (step at ${step.from})`);
       from = step.from;
     }
-    for (let level = 1; level <= 20; level++) {
+    for (let level = 1; level <= MAX_LEVEL; level++) {
       const b = data.bands.find(x => level >= x.levels[0] && level <= x.levels[1]);
       const ns = poolAt(data.pool, level);
       const at = `${where} level ${level}`;

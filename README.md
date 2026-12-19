@@ -14,8 +14,8 @@ Each level shows a rule above the board, such as **Multiples of 3** or **Equals 
 
 - A wrong munch costs a life, removes that cell and tells you why it was wrong ("15 is not a multiple of 4").
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
-- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
-- A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster as you go.
+- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 60 on 21–24 and 70 on level 25, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
+- A run lasts up to 25 levels. Rules get harder every 4 levels and enemies get faster up to level 20.
 - The lawn changes colour each time the questions get harder (every 4 levels).
 
 The game works with a keyboard alone and with screen readers, which announce the rule, Pup's cell, results and enemy warnings.
@@ -60,7 +60,7 @@ Every enemy is announced by a red flash on the fence where it will come in. How 
 | 1–4 | 1 | |
 | 5–11 | 2 | Only robots can come two at a time; on 10–11 just one wolf, sasquatch or goblin |
 | 12–19 | 3 | Up to 2 robots and 2 wolves; 1 sasquatch and 1 goblin |
-| 20 | 4 | Up to 3 robots and 2 wolves; 1 sasquatch and 1 goblin |
+| 20–25 | 4 | Up to 3 robots and 2 wolves; 1 sasquatch and 1 goblin |
 
 ## Running it
 

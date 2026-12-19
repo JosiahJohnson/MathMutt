@@ -20,7 +20,7 @@ BANDS = [  # levels, solutions, equation forms, max coefficient, max constant, l
     ([5, 8], (2, 10), ['x+b', 'x-b', 'ax', 'ax+b'], 6, 12, 6),
     ([9, 12], (2, 11), ['ax', 'ax+b', 'ax-b', 'b-x'], 7, 20, 7),
     ([13, 16], (3, 12), ['ax+b', 'ax-b', 'b-x'], 9, 20, 7),
-    ([17, 20], (4, 14), ['ax+b', 'ax-b'], 9, 30, 7),
+    ([17, 25], (4, 14), ['ax+b', 'ax-b'], 9, 30, 7),
 ]
 bands, n = [], 0
 for levels, (xlo, xhi), forms, amax, bmax, maxlen in BANDS:

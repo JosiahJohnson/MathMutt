@@ -7,21 +7,16 @@
  "pool": [
   { "from": 1, "add": [12, 18, 20] },
   { "from": 3, "add": [24, 30] },
-  { "from": 5, "add": [36], "remove": [12] },
-  { "from": 7, "add": [40, 42, 48, 54], "remove": [18, 20] },
+  { "from": 5, "add": [40], "remove": [12] },
+  { "from": 7, "add": [36, 42, 48, 54], "remove": [18, 20] },
   { "from": 10, "add": [60, 72], "remove": [24, 30] },
   { "from": 13, "add": [84, 90, 96, 108], "remove": [36, 40, 42] },
   { "from": 17, "add": [120, 132, 144], "remove": [48, 54] }
  ],
  "freshUntil": 4,
  "bands": [
-  { "levels": [1, 2], "maxCell": 12, "correct": [9, 12] },
-  { "levels": [3, 4], "maxCell": 15, "correct": [9, 12] },
-  { "levels": [5, 6], "maxCell": 18, "correct": [9, 11] },
-  { "levels": [7, 9], "maxCell": 24, "correct": [9, 11] },
-  { "levels": [10, 12], "maxCell": 36, "correct": [8, 10] },
-  { "levels": [13, 14], "maxCell": 48, "correct": [8, 10] },
-  { "levels": [15, 16], "maxCell": 48, "correct": [7, 9] },
-  { "levels": [17, 20], "maxCell": 144, "correct": [7, 9] }
+  { "levels": [1, 2], "maxCell": 12, "correct": [9, 13] },
+  { "levels": [3, 15], "maxCell": 15, "correct": [9, 13] },
+  { "levels": [16, 25], "maxCell": 18, "correct": [9, 13] }
  ]
 }

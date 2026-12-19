@@ -21,7 +21,7 @@ BANDS = [  # levels, operators, biggest operand, target range, two-step expressi
     ([5, 8], '+−×',  30,  (10, 30), False),
     ([9, 12], '+−×÷', 60,  (12, 40), False),
     ([13, 16], '+−×÷', 99,  (20, 60), False),
-    ([17, 20], '+−×÷', 99,  (24, 80), True),
+    ([17, 25], '+−×÷', 99,  (24, 80), True),
 ]
 bands, n = [], 0
 for levels, ops, nmax, (lo, hi), three in BANDS:

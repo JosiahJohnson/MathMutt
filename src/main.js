@@ -1,5 +1,5 @@
 // Startup, screen switching and pop-ups.
-import { loadIndex, loadMode } from './rules.js';
+import { loadIndex, loadMode, MAX_LEVEL } from './rules.js';
 import { Game } from './game.js';
 import { attachInput } from './input.js';
 import * as lb from './leaderboard.js';
@@ -155,7 +155,7 @@ function showOver({ won, score, level }) {
   $('oTitle').textContent = won ? 'YOU WIN!' : 'GAME OVER';
   $('oTitle').classList.toggle('win', won);
   $('oScore').textContent = score.toLocaleString();
-  $('oLevel').textContent = won ? 'You cleared all 20 levels.' : `You reached level ${level}.`;
+  $('oLevel').textContent = won ? `You cleared all ${MAX_LEVEL} levels.` : `You reached level ${level}.`;
   // scores go on the local leaderboard automatically, with the date; no name needed
   // games started past level 1 from the debug menu are practice: not saved
   const counts = game.startLevel === 1;
@@ -295,7 +295,7 @@ function drawDebug() {
   $('menu').classList.toggle('code-watch', !debugOn);
   $('dbgLevel').textContent = debugLevel;
   $('dbgDown').disabled = debugLevel <= 1;
-  $('dbgUp').disabled = debugLevel >= 20;
+  $('dbgUp').disabled = debugLevel >= MAX_LEVEL;
 }
 function codeStep(d) {
   if (screen !== 'menu' || debugOn) return;
@@ -319,6 +319,6 @@ $('menu').addEventListener('pointerup', e => {
   codeStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
 });
 $('dbgDown').addEventListener('click', () => { debugLevel = Math.max(1, debugLevel - 1); drawDebug(); });
-$('dbgUp').addEventListener('click', () => { debugLevel = Math.min(20, debugLevel + 1); drawDebug(); });
+$('dbgUp').addEventListener('click', () => { debugLevel = Math.min(MAX_LEVEL, debugLevel + 1); drawDebug(); });
 $('dbgHide').addEventListener('click', () => { debugOn = false; debugLevel = 1; save('debug', false); drawDebug(); });
 drawDebug();

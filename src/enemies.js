@@ -11,7 +11,7 @@ const WAVES = [
   { from: 7, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1 } },
   { from: 10, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1, goblin: 1 }, oneOf: ['wolf', 'sasquatch', 'goblin'] },
   { from: 12, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },
-  { from: 20, max: 4, caps: { robot: 3, wolf: 2, sasquatch: 1, goblin: 1 } },
+  { from: 20, max: 4, caps: { robot: 3, wolf: 2, sasquatch: 1, goblin: 1 } },    // to the last level
 ];
 const waveFor = level => WAVES.findLast(w => level >= w.from) ?? WAVES[0];
 
@@ -26,7 +26,7 @@ export function spawnableTypes(level, current) {
   return Object.keys(caps).filter(t => count(t) < caps[t] && !(sharedTaken && oneOf.includes(t)));
 }
 
-// Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 20 (the last level).
+// Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 20, then stays there to the last level.
 export const stepMs = level => Math.round(1200 - (Math.min(level, 20) - 1) * (700 / 19));
 
 export const WARN_MS = 1000;           // red flash before an enemy enters

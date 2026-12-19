@@ -1,13 +1,12 @@
 // Game state, rules of play and drawing the board.
-import { COLS, ROWS, CELLS, buildLevel, digCell, swapCell } from './rules.js';
+import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
 import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
-const MAX_LEVEL = 20;
 const START_LIVES = 3;
 const MAX_LIVES = 5;
 const POINTS_PER_MUNCH = 10;   // × difficulty step
-// Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×5 on 17–20.
+// Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×6 on 21–24, ×7 on 25.
 const LEVELS_PER_STEP = 4;
 export const stepOf = level => Math.ceil(level / LEVELS_PER_STEP);
 // Extra lives at these scores: about one every 3–4 levels for a typical player. After the list, every 5,000.

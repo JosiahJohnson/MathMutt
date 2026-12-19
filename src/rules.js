@@ -2,6 +2,7 @@
 export const COLS = 6;
 export const ROWS = 5;
 export const CELLS = COLS * ROWS;
+export const MAX_LEVEL = 25;           // a run ends after this level; every mode's bands must reach it
 
 const cache = new Map();
 
@@ -103,7 +104,9 @@ export function buildLevel(data, level, usedRules) {
 export const generators = {
   // multiples and factors get their number (band.n) from the mode's pool schedule
   multiples(band) {
-    const { n, max } = band;            // nothing on the board, right or wrong, is bigger than max
+    // nothing on the board, right or wrong, is bigger than max: the times-th multiple (12 → 3, 6 … 36 for n = 3)
+    const { n } = band;
+    const max = band.times ? n * band.times : band.max;
     const good = [];
     // skipFirst: 2 leaves out n and 2n, the easiest ones
     for (let v = n * (1 + (band.skipFirst ?? 0)); v <= max; v += n) good.push(v);

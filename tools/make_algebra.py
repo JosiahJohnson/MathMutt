@@ -5,7 +5,7 @@ import json, random, re, itertools
 rnd = random.Random(2026)
 MINUS = '−'
 SUP = {2: '²', 3: '³'}
-LEVELS = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 20]]
+LEVELS = [[1, 4], [5, 8], [9, 12], [13, 16], [17, 25]]
 
 
 def ev(s, x):

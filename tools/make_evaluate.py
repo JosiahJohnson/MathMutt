@@ -37,7 +37,7 @@ BANDS = [  # levels, x choices, target range, x², parentheses, max coefficient,
     ([5, 8], [2, 3, 4],    (8, 25),  False, False, 7, 16, True),
     ([9, 12], [2, 3, 4, 5], (10, 30), True,  False, 9, 20, True),
     ([13, 16], [3, 4, 5, 6], (12, 40), True,  True,  9, 20, True),
-    ([17, 20], [4, 5, 6, 7], (15, 60), True,  True,  9, 20, True),
+    ([17, 25], [4, 5, 6, 7], (15, 60), True,  True,  9, 20, True),
 ]
 bands, n = [], 0
 for levels, xs, (tlo, thi), sq, par, amax, bmax, sub in BANDS:
