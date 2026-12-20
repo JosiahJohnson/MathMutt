@@ -1,4 +1,4 @@
-// Background music: one loop for the menus, one for gameplay.
+// Background music: one loop for the menus, one for gameplay and one for the game-over pop-up.
 // Played through Web Audio so the loops are seamless and the volume can be lowered while paused.
 // Browsers only allow sound after the player has touched or pressed something, so the music
 // starts on the first tap or key press. The on/off choice is saved.
@@ -7,6 +7,7 @@ import { load, save } from './storage.js';
 const TRACKS = {
   menu: { url: 'assets/audio/MathMuttMenu.ogg', volume: 0.8 },
   game: { url: 'assets/audio/MathMuttTheme.ogg', volume: 0.7 },
+  over: { url: 'assets/audio/MathMuttGameOver.ogg', volume: 0.8 },
 };
 const MASTER = 0.6;    // overall loudness when on
 const DUCKED = 0.35;   // share of that while the game is paused
@@ -102,7 +103,7 @@ document.addEventListener('visibilitychange', () => {
   else if (enabled) ctx.resume().then(() => { setMaster(); sync(); }).catch(() => {});
 });
 
-/** Which loop the current screen wants: 'menu', 'game' or null for silence. */
+/** Which loop the current screen wants: 'menu', 'game', 'over' or null for silence. */
 export function setTrack(name) { wanted = name; sync(); }
 
 /** Quieter music while the game is paused. */

@@ -6,7 +6,7 @@ import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spa
 const START_LIVES = 3;
 const MAX_LIVES = 5;
 const POINTS_PER_MUNCH = 10;   // × difficulty step
-// Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×6 on 21–24, ×7 on 25.
+// Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×5 on 17–20.
 const LEVELS_PER_STEP = 4;
 export const stepOf = level => Math.ceil(level / LEVELS_PER_STEP);
 // Extra lives at these scores: about one every 3–4 levels for a typical player. After the list, every 5,000.
@@ -31,19 +31,15 @@ const POSES = {
 };
 const spriteUrl = name => `assets/sprites/${name}.png`;
 
-// The lawn changes colour every 3 levels: [light cell, dark cell]. Numbers keep 6:1 contrast or better on all of them.
+// The lawn changes colour every 5 levels: [light cell, dark cell]. Numbers keep 6:1 contrast or better on all of them.
 const LAWNS = [
-  ['#96ce68', '#86c25c'], // green
-  ['#9cc9ec', '#89bce4'], // sky
-  ['#c6aee8', '#b89fdf'], // lilac
-  ['#e9c77f', '#dfba6c'], // sand
-  ['#84d6c6', '#72cab9'], // mint
-  ['#f0aec4', '#e79db6'], // pink
-  ['#cdd96f', '#c0cd5f'], // lime
-  ['#adb8f0', '#9ca9e8'], // periwinkle
+  ['#96ce68', '#86c25c'], // green, levels 1–5
+  ['#9cc9ec', '#89bce4'], // blue, 6–10
+  ['#c6aee8', '#b89fdf'], // purple, 11–15
+  ['#f4a59a', '#ee9488'], // red, 16–20
 ];
-// The lawn colour changes with each difficulty step (every 4 levels).
-export const lawnFor = level => LAWNS[(stepOf(level) - 1) % LAWNS.length];
+const LEVELS_PER_LAWN = 5;
+export const lawnFor = level => LAWNS[Math.min(Math.floor((level - 1) / LEVELS_PER_LAWN), LAWNS.length - 1)];
 
 // Reads maths the way a person would say it.
 export const speak = text => String(text)

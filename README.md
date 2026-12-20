@@ -14,9 +14,10 @@ Each level shows a rule above the board, such as **Multiples of 3** or **Equals 
 
 - A wrong munch costs a life, removes that cell and tells you why it was wrong ("15 is not a multiple of 4").
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
-- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 60 on 21–24 and 70 on level 25, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
-- A run lasts up to 25 levels. Rules get harder every 4 levels and enemies get faster up to level 20.
-- The lawn changes colour each time the questions get harder (every 4 levels).
+- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
+- A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster every level.
+- The lawn changes colour every 5 levels: green on 1–5, blue on 6–10, purple on 11–15 and red on 16–20.
+- Music plays on the menus, in games and on the game-over screen. Turn it on or off with the Music button on the main menu or pause screen, or the M key.
 
 The game works with a keyboard alone and with screen readers, which announce the rule, Pup's cell, results and enemy warnings.
 
@@ -25,6 +26,7 @@ The game works with a keyboard alone and with screen readers, which announce the
 | Move | Arrow keys or WASD | Swipe on or below the board |
 | Munch | Space or Enter | Tap |
 | Pause | P or Esc | Pause button |
+| Music on/off | M | Music button |
 
 ## Modes
 
@@ -51,16 +53,15 @@ The game works with a keyboard alone and with screen readers, which announce the
 | Robot | Level 1 | Marches straight across a row or column |
 | Wolf | Level 3 | Stalks Pup one cell at a time, then wanders off |
 | Sasquatch | Level 8 | Wanders and digs new values into empty cells |
-| Goblin | Level 13 | Hops around, diagonals included, swapping the values it lands on |
+| Goblin | Level 14 | Hops around, diagonals included, swapping the values it lands on |
 
 Every enemy is announced by a red flash on the fence where it will come in. How many can be on the board at once:
 
 | Levels | At once | Limits |
 | --- | --- | --- |
 | 1–4 | 1 | |
-| 5–15 | 2 | Only robots can come two at a time; on 13–15 just one wolf, sasquatch or goblin |
+| 5–15 | 2 | Only robots can come two at a time; on 14–15 just one wolf, sasquatch or goblin |
 | 16–20 | 3 | Up to 2 robots and 2 wolves; 1 sasquatch and 1 goblin |
-| 21–25 | 4 | Up to 3 robots and 2 wolves; 1 sasquatch and 1 goblin |
 
 ## Running it
 

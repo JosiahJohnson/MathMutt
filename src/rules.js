@@ -2,7 +2,7 @@
 export const COLS = 6;
 export const ROWS = 5;
 export const CELLS = COLS * ROWS;
-export const MAX_LEVEL = 25;           // a run ends after this level; every mode's bands must reach it
+export const MAX_LEVEL = 20;           // a run ends after this level; every mode's bands must reach it
 export const MAX_CELL = 7;             // most characters a cell's text may have
 
 // (dx, dy) of one step → 'left', 'right', 'up' or 'down'

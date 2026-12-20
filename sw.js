@@ -1,6 +1,6 @@
 // Service worker: lets Math Mutt run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'mutt-1.9.1';
+const VERSION = 'mutt-1.10.0';
 const FILES = [
   "./",
   "index.html",
@@ -64,7 +64,7 @@ const FILES = [
   "styles/game.css"
 ];
 // Music is large and optional: cached as well, but a failed download doesn't stop the game working offline.
-const MUSIC = ["assets/audio/MathMuttMenu.ogg", "assets/audio/MathMuttTheme.ogg"];
+const MUSIC = ["assets/audio/MathMuttMenu.ogg", "assets/audio/MathMuttTheme.ogg", "assets/audio/MathMuttGameOver.ogg"];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(VERSION)

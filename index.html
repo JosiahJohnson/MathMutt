@@ -31,8 +31,11 @@
 
   <!-- Main menu -->
   <section id="menu" class="screen center">
-    <img class="hero" src="assets/sprites/dog_idle.png" alt="Pup, a black-and-white dog">
-    <h1 tabindex="-1">Math Mutt</h1>
+    <!-- the debug menu's swipe code is entered here; the rest of the menu scrolls normally -->
+    <div class="code-area" id="codeArea">
+      <img class="hero" src="assets/sprites/dog_idle.png" alt="Pup, a black-and-white dog">
+      <h1 tabindex="-1">Math Mutt</h1>
+    </div>
     <p class="tag">Eat the numbers that fit the rule. Dodge everything else.</p>
     <nav class="stack-btns">
       <button class="btn big" data-go="modes">Play</button>
@@ -41,7 +44,7 @@
       <button class="btn" id="musicBtn" aria-pressed="true">Music: On</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.9</p>
+    <p class="version">Version 1.10</p>
     <div class="debug-panel" id="debugPanel" hidden>
       <h2>Debug</h2>
       <div class="dbg-row">

@@ -10,7 +10,7 @@
   { "from": 5, "add": [6, 7, 8, 9] },
   { "from": 10, "add": [11, 12], "remove": [2, 5, 10] },
   { "from": 16, "remove": [3, 4] },
-  { "from": 25, "add": [13, 14] }
+  { "from": 18, "remove": [6, 11] }
  ],
  "freshUntil": 5,
  "bands": [
@@ -18,7 +18,7 @@
   { "levels": [6, 9], "times": 8 },
   { "levels": [10, 12], "times": 10, "nearMiss": true },
   { "levels": [13, 13], "times": 10, "nearMiss": true, "skipFirst": 2 },
-  { "levels": [14, 17], "times": 11, "nearMiss": true, "skipFirst": 2 },
-  { "levels": [18, 25], "times": 12, "nearMiss": true, "skipFirst": 2 }
+  { "levels": [14, 16], "times": 11, "nearMiss": true, "skipFirst": 2 },
+  { "levels": [17, 20], "times": 12, "nearMiss": true, "skipFirst": 2 }
  ]
 }

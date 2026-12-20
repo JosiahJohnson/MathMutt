@@ -13,14 +13,13 @@
   { "from": 10, "remove": [20] },
   { "from": 11, "add": [60] },
   { "from": 14, "add": [48, 54], "remove": [24, 30] },
-  { "from": 16, "add": [72, 90, 100], "remove": [40] },
-  { "from": 19, "add": [84, 96], "remove": [42, 60] },
-  { "from": 23, "add": [108, 132, 144], "remove": [36, 48, 54, 72, 84, 90, 100] }
+  { "from": 16, "add": [72, 90, 100], "remove": [36, 40] },
+  { "from": 18, "add": [84, 96, 108, 132, 144], "remove": [42, 48, 54, 60, 72, 90, 100] }
  ],
  "freshUntil": 4,
  "bands": [
   { "levels": [1, 15], "maxCell": 12, "correct": [9, 13] },
-  { "levels": [16, 20], "maxCell": 16, "correct": [9, 13] },
-  { "levels": [21, 25], "maxCell": 20, "correct": [9, 13] }
+  { "levels": [16, 17], "maxCell": 16, "correct": [9, 13] },
+  { "levels": [18, 20], "maxCell": 20, "correct": [9, 13] }
  ]
 }

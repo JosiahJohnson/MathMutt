@@ -20,11 +20,11 @@ let updateReady = false;      // a newer version of the game has taken over this
 
 // ---------- screens and pop-ups ----------
 // Every screen and pop-up change goes through here, and the music follows from them:
-// gameplay music in a game (quieter while paused), menu music everywhere else, game over included.
+// gameplay music in a game (quieter while paused), game-over music on the game-over pop-up, menu music everywhere else.
 function setOverlay(ov) {
   overlay = ov;
   OVERLAYS.forEach(o => { $(o).hidden = o !== ov; });
-  music.setTrack(screen === 'game' && ov !== 'ovOver' ? 'game' : 'menu');
+  music.setTrack(screen !== 'game' ? 'menu' : ov === 'ovOver' ? 'over' : 'game');
   music.setDucked(ov === 'ovPause');
 }
 function show(id, ov = null) {
@@ -314,7 +314,7 @@ try {
 if (new URLSearchParams(location.search).has('debug')) window.pupGame = game;
 
 // ---------- debug menu ----------
-// Hidden on the main menu until the player swipes up, up, down, down, left, right, left, right
+// Hidden on the main menu until the player swipes up, up, down, down, left, right, left, right on the dog and title
 // (or presses those arrow keys). It picks the starting level; such games don't save scores.
 const CODE = ['u', 'u', 'd', 'd', 'l', 'r', 'l', 'r'];
 let debugOn = load('debug', false);
@@ -339,7 +339,7 @@ function codeStep(d) {
 }
 const ARROWS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
 window.addEventListener('keydown', e => { if (ARROWS[e.key]) codeStep(ARROWS[e.key]); });
-onSwipe($('menu'), { swipe: (dx, dy) => codeStep(dirOf(dx, dy)[0]) });   // 'up' → 'u' and so on
+onSwipe($('codeArea'), { swipe: (dx, dy) => codeStep(dirOf(dx, dy)[0]) });   // 'up' → 'u' and so on
 $('dbgDown').addEventListener('click', () => { debugLevel = Math.max(1, debugLevel - 1); drawDebug(); });
 $('dbgUp').addEventListener('click', () => { debugLevel = Math.min(MAX_LEVEL, debugLevel + 1); drawDebug(); });
 $('dbgHide').addEventListener('click', () => { debugOn = false; debugLevel = 1; save('debug', false); drawDebug(); });

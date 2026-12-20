@@ -16,6 +16,8 @@ export function onSwipe(el, { swipe, tap }) {
   el.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     start = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    // a swipe may end outside el: keep its pointerup coming here
+    try { el.setPointerCapture(e.pointerId); } catch { /* not supported: swipes must end inside el */ }
   });
   el.addEventListener('pointerup', e => {
     if (!start || e.pointerId !== start.id) return;
