@@ -3,6 +3,10 @@ export const COLS = 6;
 export const ROWS = 5;
 export const CELLS = COLS * ROWS;
 export const MAX_LEVEL = 25;           // a run ends after this level; every mode's bands must reach it
+export const MAX_CELL = 7;             // most characters a cell's text may have
+
+// (dx, dy) of one step → 'left', 'right', 'up' or 'down'
+export const dirOf = (dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
 
 const cache = new Map();
 
@@ -16,7 +20,7 @@ export async function loadIndex() {
 export async function loadMode(entry, allEntries = []) {
   if (entry.mixed) {
     const parts = await Promise.all(allEntries.filter(m => m.file && !m.mixed).map(m => loadMode(m)));
-    return { version: 1, id: entry.id, kind: 'mixed', parts };
+    return { id: entry.id, kind: 'mixed', parts };
   }
   if (!cache.has(entry.id)) {
     const res = await fetch(`data/modes/${entry.file}`);
@@ -26,7 +30,8 @@ export async function loadMode(entry, allEntries = []) {
   return cache.get(entry.id);
 }
 
-const rand = n => Math.floor(Math.random() * n);
+export const rand = n => Math.floor(Math.random() * n);
+export const pickOne = list => list[rand(list.length)];
 const shuffle = a => {
   for (let i = a.length - 1; i > 0; i--) {
     const j = rand(i + 1);
@@ -35,7 +40,7 @@ const shuffle = a => {
   return a;
 };
 const fillIn = (template, vars) => template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
-const bandFor = (data, level) =>
+export const bandFor = (data, level) =>
   data.bands.find(b => level >= b.levels[0] && level <= b.levels[1]) ?? data.bands[data.bands.length - 1];
 
 // 11–15 correct cells out of 30 (37–50%) unless the band sets "correct": [min, max].
@@ -92,7 +97,7 @@ export function buildLevel(data, level, usedRules) {
   if (data.kind === 'mixed') {
     // a different mode from the last level; each mode keeps its own list of used rules
     const choices = data.parts.filter(p => p.id !== usedRules.lastMode);
-    const part = choices[rand(choices.length)];
+    const part = pickOne(choices);
     usedRules.lastMode = part.id;
     usedRules.parts ??= new Map();
     if (!usedRules.parts.has(part.id)) usedRules.parts.set(part.id, new Set());
@@ -142,7 +147,7 @@ export const generators = {
     return { vars: { n }, good, bad: [...bad] };
   },
 
-  primes(band, last) {
+  primes(band) {
     const isPrime = v => { if (v < 2) return false; for (let d = 2; d * d <= v; d++) if (v % d === 0) return false; return true; };
     const good = [], bad = [];
     for (let v = 1; v <= band.max; v++) (isPrime(v) ? good : bad).push(v);
@@ -162,8 +167,8 @@ export const generators = {
   inequality(band, last) {
     const fmt = v => (v < 0 ? `−${-v}` : String(v));
     const lo = band.neg ? -Math.floor(band.max / 2) : 0, hi = band.max;
-    const kinds = band.kinds.filter(k => !String(last).startsWith(k)) ;
-    const kind = (kinds.length ? kinds : band.kinds)[rand((kinds.length ? kinds : band.kinds).length)];
+    const fresh = band.kinds.filter(k => !String(last).startsWith(k));
+    const kind = pickOne(fresh.length ? fresh : band.kinds);
     const gap = kind === 'between' ? 10 + rand(Math.max(2, Math.floor((hi - lo) * 0.15))) : 0;
     const n = lo + 9 + rand(Math.max(1, hi - lo - 18 - gap));       // leave room on both sides
     const m = n + gap;                                             // upper end for "between"
@@ -182,7 +187,7 @@ export const generators = {
   // Equivalent fractions: 2/3 = 4/6 = 10/15; wrong ones are classic slips
   fractions(band, last) {
     const choices = band.targets.filter(([p, q]) => `${p}/${q}` !== last);
-    const [p, q] = choices[rand(choices.length)];
+    const [p, q] = pickOne(choices);
     const good = [], bad = new Set();
     for (let k = 1; k <= 12 && k * q < 100; k++) {
       const a = k * p, b = k * q;
@@ -203,12 +208,12 @@ export const generators = {
   // The same amount as a fraction, decimal or percent: 1/4 = 0.25 = 25%
   decimals(band, last) {
     const choices = band.targets.filter(([p, q]) => `${p}/${q}` !== last);
-    const [p, q] = choices[rand(choices.length)];
+    const [p, q] = pickOne(choices);
     const v = p / q;
     const dec = x => String(Number(x.toFixed(6)));
     const pct = x => `${Number((x * 100).toFixed(4))}%`;
     const value = new Map();          // cell text -> its value, for the wrong-answer message
-    const add = (list, t, x) => { if (t.length <= 7 && !value.has(t)) { value.set(t, x); list.push(t); } };
+    const add = (list, t, x) => { if ([...t].length <= MAX_CELL && !value.has(t)) { value.set(t, x); list.push(t); } };
     const good = [], wrong = [];
     add(good, `${p}/${q}`, v); add(good, dec(v), v); add(good, pct(v), v);
     for (let k = 2; k * q < 100 && good.length < 10; k++) add(good, `${k * p}/${k * q}`, v);
@@ -219,14 +224,14 @@ export const generators = {
       [`${p + 1}/${q}`, (p + 1) / q], [`${p}/${q + 1}`, p / (q + 1)], [`${q}%`, q / 100], [`${p}${q}%`, Number(`${p}${q}`) / 100],
     ];
     for (const [t, x] of slips) if (Math.abs(x - v) > 1e-9) add(wrong, t, x);
-    const shown = band.show[rand(band.show.length)];
+    const shown = pickOne(band.show);
     const target = { fraction: `${p}/${q}`, decimal: dec(v), percent: pct(v) }[shown];
     return { vars: { key: `${p}/${q}` }, good, bad: wrong, ruleText: `Equal to ${target}`,
       why: t => (t === dec(value.get(t)) ? `${t} is not ${dec(v)}` : `${t} = ${dec(value.get(t))}, not ${dec(v)}`) };
   },
 };
 
-const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 
 function generated(data, level, usedRules) {
   const make = generators[data.id];
@@ -253,7 +258,7 @@ function authored(data, level, usedRules) {
   const band = bandFor(data, level);
   let choices = band.rules.filter(r => !usedRules.has(r.id));
   if (!choices.length) choices = band.rules;
-  const rule = choices[rand(choices.length)];
+  const rule = pickOne(choices);
   usedRules.add(rule.id);
   const pool = {
     correct: rule.correct.map(text => ({ text, correct: true })),
@@ -271,21 +276,12 @@ function fromPool(pool, range) {
   return shuffle([...draw(pool.correct, k), ...draw(pool.wrong, CELLS - k)].map(c => ({ ...c })));
 }
 
-// One new cell for the sasquatch or goblin: right about 40% of the time,
-// and never the same text as `avoid` (so a swap always changes something).
 // The goblin's swap: a right answer becomes a different right answer and a wrong one a different wrong one,
 // so the number of answers left to eat never changes. Returns null if there's nothing else of that kind.
 export function swapCell(pool, old) {
   const list = (old.correct ? pool.correct : pool.wrong).filter(c => c.text !== old.text);
-  return list.length ? { ...list[rand(list.length)] } : null;
+  return list.length ? { ...pickOne(list) } : null;
 }
 
-export function digCell(pool, avoid) {
-  for (let tries = 0; tries < 10; tries++) {
-    const list = Math.random() < 0.4 ? pool.correct : pool.wrong;
-    const cell = list[rand(list.length)];
-    if (cell.text !== avoid) return { ...cell };
-  }
-  const all = [...pool.correct, ...pool.wrong].filter(c => c.text !== avoid);
-  return { ...all[rand(all.length)] };
-}
+// The sasquatch's dig: a new cell that is right about 40% of the time.
+export const digCell = pool => ({ ...pickOne(Math.random() < 0.4 ? pool.correct : pool.wrong) });

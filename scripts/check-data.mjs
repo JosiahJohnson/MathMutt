@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators, poolAt, CELLS, MAX_LEVEL } from '../src/rules.js';
+import { generators, poolAt, bandFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
@@ -55,6 +55,7 @@ const ids = new Set();
 const num = t => Number(String(t).replace('−', '-'));
 const valueOf = t => (t.endsWith('%') ? num(t.slice(0, -1)) / 100 : t.includes('/') ? num(t.split('/')[0]) / num(t.split('/')[1]) : num(t));
 const close = (a, b) => Math.abs(a - b) < 1e-9;
+const tooLong = c => [...String(c)].length > MAX_CELL;
 function runGenerator(id, b, at, oracle, least = 8) {
   let last;
   for (let i = 0; i < 200; i++) {
@@ -62,7 +63,7 @@ function runGenerator(id, b, at, oracle, least = 8) {
     last = g.vars.key;
     if (g.good.length < least) return fail(at, `only ${g.good.length} correct values for "${g.ruleText}"`);
     if (new Set(g.bad).size < 6) return fail(at, `only ${new Set(g.bad).size} wrong values for "${g.ruleText}"`);
-    for (const c of [...g.good, ...g.bad]) if ([...String(c)].length > 7) return fail(at, `"${c}" is longer than 7 characters`);
+    for (const c of [...g.good, ...g.bad]) if (tooLong(c)) return fail(at, `"${c}" is longer than ${MAX_CELL} characters`);
     for (const c of g.good) if (!oracle(g, c)) return fail(at, `"${c}" marked correct for "${g.ruleText}"`);
     for (const c of g.bad) if (oracle(g, c)) return fail(at, `"${c}" marked wrong for "${g.ruleText}"`);
     if (g.why) for (const c of g.bad) if (!g.why(c)) return fail(at, `no message for "${c}"`);
@@ -79,10 +80,7 @@ const newGenerated = {
     throw new Error('unknown rule ' + t);
   }),
   fractions: (b, at) => {
-    for (const [p, q] of b.targets) {
-      let g = p, h = q; while (h) [g, h] = [h, g % h];
-      if (g !== 1) fail(at, `${p}/${q} is not in lowest terms`);
-    }
+    for (const [p, q] of b.targets) if (gcd(p, q) !== 1) fail(at, `${p}/${q} is not in lowest terms`);
     runGenerator('fractions', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)));
   },
   decimals: (b, at) => {
@@ -115,7 +113,7 @@ for (const m of index.modes) {
       from = step.from;
     }
     for (let level = 1; level <= MAX_LEVEL; level++) {
-      const b = data.bands.find(x => level >= x.levels[0] && level <= x.levels[1]);
+      const b = bandFor(data, level);
       const ns = poolAt(data.pool, level);
       const at = `${where} level ${level}`;
       if (ns.length < 2) fail(at, `only ${ns.length} number(s) in the pool, so a repeat can't be avoided`);
@@ -126,7 +124,7 @@ for (const m of index.modes) {
         if (new Set(g.bad).size < 4) fail(at, `${n} gives only ${new Set(g.bad).size} wrong values`);
         for (const v of g.good) if (v <= 0 || (data.id === 'multiples' ? v % n : n % v)) fail(at, `${v} marked correct for ${n}`);
         for (const v of g.bad) if (v <= 0 || !(data.id === 'multiples' ? v % n : n % v)) fail(at, `${v} marked wrong for ${n}`);
-        for (const v of [...g.good, ...g.bad]) if (String(v).length > 7) fail(at, `"${v}" is too long for a cell`);
+        for (const v of [...g.good, ...g.bad]) if (tooLong(v)) fail(at, `"${v}" is too long for a cell`);
       }
     }
     continue;
@@ -140,7 +138,7 @@ for (const m of index.modes) {
       } else if (newGenerated[data.id]) {
         newGenerated[data.id](b, at);
       } else fail(at, `no generator check for mode "${data.id}"`);
-      if (String((b.max ?? 0) + 2).length > 7) fail(at, 'numbers too long for a cell');
+      if (tooLong((b.max ?? 0) + 2)) fail(at, 'numbers too long for a cell');
     }
     continue;
   }
@@ -165,21 +163,21 @@ for (const m of index.modes) {
     if (r.correct.length < 8) fail(at, `only ${r.correct.length} correct cells (need 8)`);
     if (r.wrong.length < 10) fail(at, `only ${r.wrong.length} wrong cells (need 10)`);
     const cells = [...r.correct, ...r.wrong.map(w => w.cell)];
-    for (const c of cells) if ([...c].length > 7) fail(at, `"${c}" is longer than 7 characters`);
+    for (const c of cells) if (tooLong(c)) fail(at, `"${c}" is longer than ${MAX_CELL} characters`);
+    // runs a test on each cell (text, or a wrong-cell object), reporting cells the evaluator can't read
+    const tryAll = (list, test) => {
+      for (const c of list) { try { test(c); } catch (e) { fail(at, `cannot read "${c.cell ?? c}": ${e.message}`); } }
+    };
     // equals: each cell is arithmetic that must (or must not) give the target
-    if (data.id === 'equals') {
-      const { target } = r.vars;
-      for (const c of r.correct) {
-        try { const v = evaluate(c, {}); if (v !== target) fail(at, `correct cell "${c}" = ${v}, not ${target}`); }
-        catch (e) { fail(at, `cannot read "${c}": ${e.message}`); }
-      }
-      for (const w of r.wrong) {
-        try {
-          const v = evaluate(w.cell, {});
-          if (v === target) fail(at, `wrong cell "${w.cell}" actually equals ${target}`);
-          if (w.value !== undefined && w.value !== v) fail(at, `wrong cell "${w.cell}" says value ${w.value}, but it is ${v}`);
-        } catch (e) { fail(at, `cannot read "${w.cell}": ${e.message}`); }
-      }
+    // evaluate: the same, with the rule's variables (such as x) filled in
+    if (data.id === 'equals' || data.id === 'evaluate') {
+      const { target, ...vars } = r.vars;
+      tryAll(r.correct, c => { const v = evaluate(c, vars); if (v !== target) fail(at, `correct cell "${c}" = ${v}, not ${target}`); });
+      tryAll(r.wrong, w => {
+        const v = evaluate(w.cell, vars);
+        if (v === target) fail(at, `wrong cell "${w.cell}" actually equals ${target}`);
+        if (w.value !== undefined && w.value !== v) fail(at, `wrong cell "${w.cell}" says value ${w.value}, but it is ${v}`);
+      });
     }
     // solve: each cell is an equation; correct ones hold at x = target, wrong ones at x = value instead
     if (data.id === 'solve') {
@@ -188,20 +186,12 @@ for (const m of index.modes) {
         if (rhs === undefined || extra !== undefined) throw new Error('needs exactly one =');
         return evaluate(lhs, { x }) === evaluate(rhs, { x });
       };
-      for (const c of r.correct) {
-        try { if (!holds(c, r.vars.x)) fail(at, `correct cell "${c}" is not solved by x = ${r.vars.x}`); }
-        catch (e) { fail(at, `cannot read "${c}": ${e.message}`); }
-      }
-      for (const w of r.wrong) {
-        try {
-          if (holds(w.cell, r.vars.x)) fail(at, `wrong cell "${w.cell}" is actually solved by x = ${r.vars.x}`);
-          if (w.value !== undefined && !holds(w.cell, w.value)) fail(at, `wrong cell "${w.cell}" is not solved by its value x = ${w.value}`);
-        } catch (e) { fail(at, `cannot read "${w.cell}": ${e.message}`); }
-      }
+      tryAll(r.correct, c => { if (!holds(c, r.vars.x)) fail(at, `correct cell "${c}" is not solved by x = ${r.vars.x}`); });
+      tryAll(r.wrong, w => {
+        if (holds(w.cell, r.vars.x)) fail(at, `wrong cell "${w.cell}" is actually solved by x = ${r.vars.x}`);
+        if (w.value !== undefined && !holds(w.cell, w.value)) fail(at, `wrong cell "${w.cell}" is not solved by its value x = ${w.value}`);
+      });
     }
-    const tryAll = (list, test) => {
-      for (const c of list) { try { test(c); } catch (e) { fail(at, `cannot read "${c}": ${e.message}`); } }
-    };
     if (data.id === 'equivalent') {
       tryAll(r.correct, c => { if (!sameAs(c, r.vars.expr)) fail(at, `correct cell "${c}" is not the same as ${r.vars.expr}`); });
       tryAll(r.wrong.map(w => w.cell), c => { if (sameAs(c, r.vars.expr)) fail(at, `wrong cell "${c}" is actually the same as ${r.vars.expr}`); });
@@ -214,20 +204,6 @@ for (const m of index.modes) {
       const x = r.vars.x;
       tryAll(r.correct, c => { if (evaluate(c, { x }) !== 0) fail(at, `correct cell "${c}" is not 0 at x = ${x}`); });
       tryAll(r.wrong, w => { const v = evaluate(w.cell, { x }); if (v === 0 || v !== w.value) fail(at, `wrong cell "${w.cell}" = ${v} at x = ${x}`); });
-    }
-    if (data.id === 'evaluate') {
-      const { target, ...vars } = r.vars;
-      for (const c of r.correct) {
-        try { const v = evaluate(c, vars); if (v !== target) fail(at, `correct cell "${c}" = ${v}, not ${target}`); }
-        catch (e) { fail(at, `cannot read "${c}": ${e.message}`); }
-      }
-      for (const w of r.wrong) {
-        try {
-          const v = evaluate(w.cell, vars);
-          if (v === target) fail(at, `wrong cell "${w.cell}" actually equals ${target}`);
-          if (w.value !== undefined && w.value !== v) fail(at, `wrong cell "${w.cell}" says value ${w.value}, but it is ${v}`);
-        } catch (e) { fail(at, `cannot read "${w.cell}": ${e.message}`); }
-      }
     }
   }
 }

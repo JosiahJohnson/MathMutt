@@ -1,48 +1,59 @@
 // Startup, screen switching and pop-ups.
-import { loadIndex, loadMode, MAX_LEVEL } from './rules.js';
+import { loadIndex, loadMode, MAX_LEVEL, dirOf } from './rules.js';
 import { Game } from './game.js';
-import { attachInput } from './input.js';
+import { attachInput, onSwipe } from './input.js';
 import * as lb from './leaderboard.js';
 import { load, save } from './storage.js';
+import * as music from './music.js';
 
 const $ = id => document.getElementById(id);
 const screens = [...document.querySelectorAll('.screen')];
+const OVERLAYS = ['ovPause', 'ovClear', 'ovOver'];
 let screen = 'menu';
-let history = [];
+let overlay = null;           // id of the open pop-up, if any
+let history = [];             // [{ screen, overlay, focus }] to go Back to
 let modeIndex = null;
 let currentMode = null;
 let pendingMode = null;
 let newEntryId = null;
-let boardFromOver = false;
 let updateReady = false;      // a newer version of the game has taken over this page
 
-// ---------- screens ----------
-function show(id) {
+// ---------- screens and pop-ups ----------
+// Every screen and pop-up change goes through here, and the music follows from them:
+// gameplay music in a game (quieter while paused), menu music everywhere else, game over included.
+function setOverlay(ov) {
+  overlay = ov;
+  OVERLAYS.forEach(o => { $(o).hidden = o !== ov; });
+  music.setTrack(screen === 'game' && ov !== 'ovOver' ? 'game' : 'menu');
+  music.setDucked(ov === 'ovPause');
+}
+function show(id, ov = null) {
   screens.forEach(s => { s.hidden = s.id !== id; });
   screen = id;
+  setOverlay(ov);
   if (id === 'leaders') drawLeaders();
+  if (id === 'modes' && modeIndex) drawModes();
   // move focus to the new screen's heading so screen readers announce it
   const heading = $(id).querySelector('h1, h2');
-  if (heading && !anyOverlayOpen()) heading.focus({ preventScroll: true });
+  if (heading && !ov) heading.focus({ preventScroll: true });
 }
-const anyOverlayOpen = () => ['ovPause', 'ovClear', 'ovOver'].some(i => !$(i).hidden);
 
 // keep Tab inside an open pop-up
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Tab') return;
-  const ov = ['ovPause', 'ovClear', 'ovOver'].map($).find(o => !o.hidden);
-  if (!ov) return;
+  if (e.key !== 'Tab' || !overlay) return;
+  const ov = $(overlay);
   const items = [...ov.querySelectorAll('button, input, select, a[href]')].filter(el => !el.disabled && el.offsetParent);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
   if (e.shiftKey && (document.activeElement === first || !ov.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && (document.activeElement === last || !ov.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
 });
-function go(id) { history.push(screen); show(id); }
+// focus: what to focus when Back returns to a pop-up (Safari doesn't focus a clicked button by itself)
+function go(id, focus = document.activeElement) { history.push({ screen, overlay, focus }); show(id); }
 function back() {
-  const prev = history.pop() ?? 'menu';
-  show(prev);
-  if (prev === 'game' && boardFromOver) { $('ovOver').hidden = false; boardFromOver = false; $('oBoard').focus(); }
+  const prev = history.pop() ?? { screen: 'menu' };
+  show(prev.screen, prev.overlay);
+  if (prev.overlay) prev.focus?.focus();   // e.g. back on the game-over pop-up's leaderboard button
 }
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', back));
@@ -56,20 +67,19 @@ const game = new Game({
   onGameOver: showOver,
 });
 
-const anyOverlay = () => ['ovPause', 'ovClear', 'ovOver'].some(id => !$(id).hidden);
-
 attachInput($('play'), {
-  move(dx, dy) { if (screen === 'game' && !anyOverlay()) game.move(dx, dy); },
+  move(dx, dy) { if (screen === 'game' && !overlay) game.move(dx, dy); },
   munch() {
     if (screen !== 'game') return;
-    if (!$('ovClear').hidden) { continueLevel(); return; }
-    if (!anyOverlay()) game.munch();
+    if (overlay === 'ovClear') continueLevel();
+    else if (!overlay) game.munch();
   },
   pause() {
     if (screen !== 'game') return;
-    if (!$('ovPause').hidden) resume();
-    else if (!anyOverlay()) pauseGame();
+    if (overlay === 'ovPause') resume();
+    else if (!overlay) pauseGame();
   },
+  music: () => toggleMusic(),
 });
 
 async function startGame(entry) {
@@ -87,10 +97,9 @@ async function startGame(entry) {
     alertBox(err.message);
     return;
   }
-  ['ovPause', 'ovClear', 'ovOver'].forEach(id => { $(id).hidden = true; });
   $('modeChip').textContent = entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`;
   $('ruleMode').textContent = entry.name;
-  history = ['menu', 'modes'];
+  history = [{ screen: 'menu' }, { screen: 'modes' }];
   document.activeElement?.blur();
   show('game');
   game.start(entry, data, debugOn ? debugLevel : 1);
@@ -115,19 +124,43 @@ $('howtoGo').addEventListener('click', () => {
 function pauseGame() {
   if (!game.canPause) return;
   game.pause();
-  $('ovPause').hidden = false;
+  setOverlay('ovPause');
   $('pResume').focus();
 }
-function resume() { $('ovPause').hidden = true; document.activeElement?.blur(); game.resume(); game.announce('Resumed.'); }
+function resume() { setOverlay(null); document.activeElement?.blur(); game.resume(); game.announce('Resumed.'); }
 document.querySelectorAll('[data-pause]').forEach(b => b.addEventListener('click', pauseGame));
 $('pResume').addEventListener('click', resume);
 $('pRestart').addEventListener('click', () => startGame(currentMode));
-$('pMenu').addEventListener('click', () => { $('ovPause').hidden = true; game.stop(); history = []; show('menu'); });
-// leave this game for mode select; Back from there goes to the main menu
-$('pModes').addEventListener('click', () => { $('ovPause').hidden = true; game.stop(); history = ['menu']; if (modeIndex) drawModes(); show('modes'); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && screen === 'game' && !anyOverlay()) pauseGame();
+  if (document.hidden && screen === 'game' && !overlay) pauseGame();
 });
+
+// leave the game (from pause or game over) for the main menu, or for mode select with Back going to the main menu
+function leaveGame(to) {
+  game.stop();
+  history = to === 'modes' ? [{ screen: 'menu' }] : [];
+  show(to);
+}
+for (const id of ['pMenu', 'oMenu']) $(id).addEventListener('click', () => leaveGame('menu'));
+for (const id of ['pModes', 'oModes']) $(id).addEventListener('click', () => leaveGame('modes'));
+
+// ---------- music on/off ----------
+// the same switch sits on the main menu and in the pause pop-up; M toggles it anywhere
+function drawMusic() {
+  const on = music.isEnabled();
+  for (const b of [$('musicBtn'), $('pMusic')]) {
+    b.textContent = `Music: ${on ? 'On' : 'Off'}`;
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+function toggleMusic() {
+  music.setEnabled(!music.isEnabled());
+  drawMusic();
+  game.announce(music.isEnabled() ? 'Music on.' : 'Music off.');
+}
+$('musicBtn').addEventListener('click', toggleMusic);
+$('pMusic').addEventListener('click', toggleMusic);
+drawMusic();
 
 // ---------- level clear ----------
 function showClear({ level, bonus, perfect, extra, nextRule }) {
@@ -140,11 +173,11 @@ function showClear({ level, bonus, perfect, extra, nextRule }) {
   // dance sprite: largest whole-number scale that fits half the screen width (and keeps the card on screen)
   const s = Math.max(1, Math.min(Math.floor(innerWidth / 2 / 96), Math.floor((innerHeight * 0.4) / 96)));
   $('danceImg').style.setProperty('--ds', s);
-  $('ovClear').hidden = false;
+  setOverlay('ovClear');
   $('cGo').focus();
 }
 function continueLevel() {
-  $('ovClear').hidden = true;
+  setOverlay(null);
   document.activeElement?.blur();
   game.nextLevel();
 }
@@ -162,19 +195,15 @@ function showOver({ won, score, level }) {
   newEntryId = counts && lb.qualifies(currentMode.id, score) ? lb.addScore(currentMode.id, { score, level }) : null;
   const rank = newEntryId ? lb.getBoard(currentMode.id).findIndex(e => e.id === newEntryId) + 1 : 0;
   $('oMsg').textContent = !counts ? `Debug start at level ${game.startLevel}: score not saved` : rank === 1 ? 'New best score!' : rank ? `#${rank} on the leaderboard` : '';
-  $('ovOver').hidden = false;
+  setOverlay('ovOver');
   $('oAgain').focus();
 }
 $('oAgain').addEventListener('click', () => startGame(currentMode));
+// Back from the leaderboard returns to this pop-up (history keeps it)
 $('oBoard').addEventListener('click', () => {
-  $('ovOver').hidden = true;
-  boardFromOver = true;
   $('lbMode').value = currentMode.id;
-  go('leaders');
+  go('leaders', $('oBoard'));
 });
-$('oMenu').addEventListener('click', () => { $('ovOver').hidden = true; history = []; show('menu'); });
-// pick another mode after a game; Back from mode select goes to the main menu
-$('oModes').addEventListener('click', () => { $('ovOver').hidden = true; history = ['menu']; if (modeIndex) drawModes(); show('modes'); });
 
 // ---------- leaderboard screen ----------
 function drawLeaders() {
@@ -221,9 +250,10 @@ function drawModes() {
       const name = document.createElement('span');
       name.textContent = m.name;
       const note = document.createElement('small');
-      note.textContent = ready ? `Best: ${lb.getHi(m.id).toLocaleString()}` : 'Coming soon';
+      const hi = ready ? lb.getHi(m.id) : 0;
+      note.textContent = ready ? `Best: ${hi.toLocaleString()}` : 'Coming soon';
       b.append(name, note);
-      b.setAttribute('aria-label', ready ? `${m.name}, best score ${lb.getHi(m.id)}` : `${m.name}, coming soon`);
+      b.setAttribute('aria-label', ready ? `${m.name}, best score ${hi}` : `${m.name}, coming soon`);
       b.addEventListener('click', () => pickMode(m));
       grid.append(b);
     }
@@ -232,7 +262,6 @@ function drawModes() {
   }));
   $('lbMode').replaceChildren(...modeIndex.modes.filter(m => m.file || m.mixed).map(m => new Option(m.name, m.id)));
 }
-document.querySelector('[data-go="modes"]').addEventListener('click', () => modeIndex && drawModes());
 
 function alertBox(text) {
   $('loading').hidden = false;
@@ -268,6 +297,7 @@ $('installBtn').addEventListener('click', async () => {
 window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
 
 // ---------- boot ----------
+setOverlay(null);   // the main menu wants the menu music from the first tap
 try {
   modeIndex = await loadIndex();
   drawModes();
@@ -275,7 +305,7 @@ try {
   const resume = sessionStorage.getItem('startMode');
   sessionStorage.removeItem('startMode');
   const entry = resume && modeIndex.modes.find(m => m.id === resume);
-  if (entry) { history = ['menu']; show('modes'); startGame(entry); }
+  if (entry) { history = [{ screen: 'menu' }]; show('modes'); startGame(entry); }
 } catch (err) {
   alertBox(`${err.message}. Try reloading the page.`);
 }
@@ -309,15 +339,7 @@ function codeStep(d) {
 }
 const ARROWS = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r' };
 window.addEventListener('keydown', e => { if (ARROWS[e.key]) codeStep(ARROWS[e.key]); });
-let swipeFrom = null;
-$('menu').addEventListener('pointerdown', e => { swipeFrom = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
-$('menu').addEventListener('pointerup', e => {
-  if (!swipeFrom || e.pointerId !== swipeFrom.id) return;
-  const dx = e.clientX - swipeFrom.x, dy = e.clientY - swipeFrom.y;
-  swipeFrom = null;
-  if (Math.hypot(dx, dy) < 24) return;
-  codeStep(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
-});
+onSwipe($('menu'), { swipe: (dx, dy) => codeStep(dirOf(dx, dy)[0]) });   // 'up' → 'u' and so on
 $('dbgDown').addEventListener('click', () => { debugLevel = Math.max(1, debugLevel - 1); drawDebug(); });
 $('dbgUp').addEventListener('click', () => { debugLevel = Math.min(MAX_LEVEL, debugLevel + 1); drawDebug(); });
 $('dbgHide').addEventListener('click', () => { debugOn = false; debugLevel = 1; save('debug', false); drawDebug(); });

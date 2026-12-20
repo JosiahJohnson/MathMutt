@@ -16,6 +16,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="styles/game.css">
+<!-- fetch every module at once instead of one import level at a time -->
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/rules.js">
+<link rel="modulepreload" href="src/game.js">
+<link rel="modulepreload" href="src/enemies.js">
+<link rel="modulepreload" href="src/input.js">
+<link rel="modulepreload" href="src/leaderboard.js">
+<link rel="modulepreload" href="src/storage.js">
+<link rel="modulepreload" href="src/music.js">
 </head>
 <body>
 <div id="app">
@@ -29,9 +38,10 @@
       <button class="btn big" data-go="modes">Play</button>
       <button class="btn" data-go="howto">How to play</button>
       <button class="btn" data-go="leaders">Leaderboard</button>
+      <button class="btn" id="musicBtn" aria-pressed="true">Music: On</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.8</p>
+    <p class="version">Version 1.9</p>
     <div class="debug-panel" id="debugPanel" hidden>
       <h2>Debug</h2>
       <div class="dbg-row">
@@ -73,6 +83,7 @@
           <li><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move.</li>
           <li><kbd>Space</kbd> or <kbd>Enter</kbd> to munch.</li>
           <li><kbd>P</kbd> or <kbd>Esc</kbd> to pause.</li>
+          <li><kbd>M</kbd> to turn music on or off.</li>
         </ul>
       </article>
       <article class="panel">
@@ -113,6 +124,7 @@
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
       <div class="krow"><kbd>Space</kbd> Munch</div>
       <div class="krow"><kbd>P</kbd> Pause</div>
+      <div class="krow"><kbd>M</kbd> Music</div>
     </div>
     <div class="g-play" id="play">
       <div class="board" id="board" aria-hidden="true">
@@ -133,6 +145,7 @@
         <button class="btn big" id="pResume">Resume</button>
         <button class="btn" id="pRestart">Restart</button>
         <button class="btn" id="pModes">Change mode</button>
+        <button class="btn" id="pMusic" aria-pressed="true">Music: On</button>
         <button class="btn" id="pMenu">Main menu</button>
       </div>
     </div>

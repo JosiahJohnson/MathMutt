@@ -1,5 +1,5 @@
 // Enemy types, how many appear per level, and how fast they move.
-import { COLS, ROWS } from './rules.js';
+import { COLS, ROWS, rand, pickOne } from './rules.js';
 
 // Which enemies can be on the board at a level (issue #1). Each entry holds from its level until the next one.
 // max: enemies at once. caps: most of each type at once (a type that isn't listed hasn't arrived yet).
@@ -43,8 +43,8 @@ const GOBLIN_SWAP_CHANCE = 0.5;        // chance he stops to swap on each cell w
 
 // A random entry point just outside one edge, heading straight in.
 function edgeEntry() {
-  const side = ['left', 'right', 'top', 'bottom'][Math.floor(Math.random() * 4)];
-  const lane = Math.floor(Math.random() * (side === 'left' || side === 'right' ? ROWS : COLS));
+  const side = pickOne(['left', 'right', 'top', 'bottom']);
+  const lane = rand(side === 'left' || side === 'right' ? ROWS : COLS);
   switch (side) {
     case 'left': return { c: -1, r: lane, dx: 1, dy: 0, side };
     case 'right': return { c: COLS, r: lane, dx: -1, dy: 0, side };
@@ -66,14 +66,16 @@ export function leave(e) {
   e.dy = exits[0].dy;
 }
 
+// Every type has one picture per direction of travel (sprites).
+// A type with an `action` stops on a cell it `wants`, plays the action's frames ([picture, ms]; null keeps the
+// walking picture) and, `at` ms in, digs a new value into the cell or swaps its value ('dig' / 'swap').
+// It does this with probability `chance` on each such cell, at most `max` times per visit.
 export const TYPES = {
   // Walker: the wind-up robot marches straight across the board, then leaves.
   robot: {
-    sprite: 'enemy_robot_right',
-    // one picture per direction of travel (no flipping)
+    name: 'Robot',
     sprites: { right: 'enemy_robot_right', left: 'enemy_robot_left', down: 'enemy_robot_down', up: 'enemy_robot_up' },
     big: true,           // 1.5-cell frame, but the robot itself is drawn smaller than one cell
-    unlockLevel: 1,
     pace: 1,
     hitText: 'Bumped by the robot!',
     spawn: edgeEntry,
@@ -82,11 +84,9 @@ export const TYPES = {
 
   // Chaser: the wolf steps toward Pup one cell at a time, then wanders off.
   wolf: {
-    sprite: 'enemy_wolf_right',
-    // one picture per direction; the back view is 1.5 cells tall
+    name: 'Wolf',
     sprites: { right: 'enemy_wolf_right', left: 'enemy_wolf_left', down: 'enemy_wolf_down', up: 'enemy_wolf_up' },
-    tall: ['up'],
-    unlockLevel: 3,
+    tall: ['up'],        // the back view is 1.5 cells tall
     pace: 1.2,           // steps a little slower than the robot
     leavesAfterHit: true,
     hitText: 'Nipped by the wolf!',
@@ -108,33 +108,30 @@ export const TYPES = {
 
   // Wanderer: the sasquatch moves at random and digs a new value into each empty cell it passes.
 TYPES.sasquatch = {
-  sprite: 'enemy_sasquatch_down',
+  name: 'Sasquatch',
   sprites: { right: 'enemy_sasquatch_right', left: 'enemy_sasquatch_left', down: 'enemy_sasquatch_down', up: 'enemy_sasquatch_up' },
   big: true,             // every view is 1.5 cells square: a little taller than a cell, feet on the cell
-  // on an empty cell he stands still for a moment, then shows one dig picture; the new value appears halfway through it.
-  // null = keep the current picture. He doesn't move until the dig is over.
-  digFrames: [[null, 400], ['enemy_sasquatch_dig1', 700]],
-  digsAtEnd: true,
-  digAt: 400 + 350,      // ms after he stops: the value appears halfway through the dig picture
-  maxDigs: SASQUATCH_DIGS,
-  digChance: SASQUATCH_DIG_CHANCE,
-  unlockLevel: 8,
+  // on an empty cell he stands still for a moment, then shows one dig picture; the new value appears halfway through it
+  action: {
+    wants: cell => cell.state !== 'full',
+    apply: 'dig',
+    frames: [[null, 400], ['enemy_sasquatch_dig1', 700]],
+    frameClass: 'digging',   // the dig picture is 2 cells wide
+    at: 400 + 350,
+    chance: SASQUATCH_DIG_CHANCE,
+    max: SASQUATCH_DIGS,
+  },
   pace: 1.1,
-  digs: true,
   hitText: 'Grabbed by the sasquatch!',
   spawn: edgeEntry,
   step(e) {
     if (!e.entered || e.leaving) return straight(e);
     e.steps = (e.steps ?? 0) + 1;
     if (e.steps > SASQUATCH_STEPS) { leave(e); return straight(e); }
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => {
-      const c = e.c + dx, r = e.r + dy;
-      return c >= 0 && c < COLS && r >= 0 && r < ROWS;
-    });
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => onBoard({ c: e.c + dx, r: e.r + dy }));
     // avoid turning straight back unless there is no other way
     const ahead = dirs.filter(([dx, dy]) => !(dx === -e.dx && dy === -e.dy));
-    const pick = (ahead.length ? ahead : dirs)[Math.floor(Math.random() * (ahead.length || dirs.length))];
-    [e.dx, e.dy] = pick;
+    [e.dx, e.dy] = pickOne(ahead.length ? ahead : dirs);
     return straight(e);
   },
 };
@@ -142,19 +139,21 @@ TYPES.sasquatch = {
 // Swapper: the goblin hops to a neighbouring cell (diagonals too), preferring cells that still hold a value,
 // and swaps that value for a different one from the current rule, stuffing the old one in its sack.
 TYPES.goblin = {
-  sprite: 'enemy_goblin_down',
+  name: 'Goblin',
   sprites: { right: 'enemy_goblin_right', left: 'enemy_goblin_left', down: 'enemy_goblin_down', up: 'enemy_goblin_up' },
   big: true,             // 1.5-cell frame, but the goblin itself is drawn smaller than one cell
   // on a cell with a value he stands still for a moment, then holds up the stolen value over his sack;
-  // the new value appears halfway through that picture. null = keep the current picture. He doesn't move meanwhile.
-  digFrames: [[null, 400], ['enemy_goblin_swap', 700]],
-  swapsAtEnd: true,
-  swapAt: 400 + 350,     // ms after he stops: the value changes halfway through the swap picture
-  swapChance: GOBLIN_SWAP_CHANCE,
-  frameClass: '',        // the swap picture fits the normal 1.5-cell frame
-  unlockLevel: 13,
+  // the new value appears halfway through that picture
+  action: {
+    wants: cell => cell.state === 'full',
+    apply: 'swap',
+    frames: [[null, 400], ['enemy_goblin_swap', 700]],
+    frameClass: '',          // the swap picture fits the normal 1.5-cell frame
+    at: 400 + 350,
+    chance: GOBLIN_SWAP_CHANCE,
+    max: Infinity,
+  },
   pace: 0.9,
-  swaps: true,
   hitText: 'Tripped by the goblin!',
   spawn: edgeEntry,
   step(e, pup, isFull) {
@@ -164,15 +163,17 @@ TYPES.goblin = {
     const hops = [];
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const c = e.c + dx, r = e.r + dy;
-      if ((dx || dy) && c >= 0 && c < COLS && r >= 0 && r < ROWS) hops.push({ dx, dy, full: isFull(c, r) });
+      if ((dx || dy) && onBoard({ c, r })) hops.push({ dx, dy, full: isFull(c, r) });
     }
     const full = hops.filter(h => h.full);
-    const list = full.length ? full : hops;
-    const pick = list[Math.floor(Math.random() * list.length)];
+    const pick = pickOne(full.length ? full : hops);
     e.dx = pick.dx;
     e.dy = pick.dy;
     return straight(e);
   },
 };
 
-export const onBoard = e => e.c >= 0 && e.c < COLS && e.r >= 0 && e.r < ROWS;
+// how long each action's frames last in all
+for (const T of Object.values(TYPES)) if (T.action) T.action.total = T.action.frames.reduce((sum, [, ms]) => sum + ms, 0);
+
+export function onBoard(e) { return e.c >= 0 && e.c < COLS && e.r >= 0 && e.r < ROWS; }

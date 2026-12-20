@@ -1,5 +1,5 @@
 // Game state, rules of play and drawing the board.
-import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell } from './rules.js';
+import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell, dirOf, pickOne } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
 import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
@@ -45,8 +45,6 @@ const LAWNS = [
 // The lawn colour changes with each difficulty step (every 4 levels).
 export const lawnFor = level => LAWNS[(stepOf(level) - 1) % LAWNS.length];
 
-const ENEMY_NAMES = { robot: 'Robot', wolf: 'Wolf', sasquatch: 'Sasquatch', goblin: 'Goblin' };
-
 // Reads maths the way a person would say it.
 export const speak = text => String(text)
   .replace(/²/g, ' squared').replace(/³/g, ' cubed')
@@ -61,6 +59,7 @@ export class Game {
     this.hooks = hooks;    // { onLevelClear(info), onGameOver(info) }
     this.timers = new Set();
     this.cell = 60;
+    this.frame = 8;        // fence width in px; fit() sets both
     this.tileEls = [];
     this.textEls = [];
     for (let i = 0; i < CELLS; i++) {
@@ -79,11 +78,19 @@ export class Game {
     // re-measure cell text once the web fonts have arrived
     document.fonts?.ready.then(() => this.fit());
     document.fonts?.addEventListener?.('loadingdone', () => this.fit());
+  }
+
+  // Runs the game clock each frame while play is active, and stops by itself when it isn't
+  // (menus, pop-ups, game over), so the page can idle. Call after anything that makes play active again.
+  run() {
+    if (this.looping) return;
+    this.looping = true;
     let last = performance.now();
     const loop = now => {
-      const dt = Math.min(100, now - last);
+      if (!this.active) { this.looping = false; return; }
+      this.t += Math.min(100, now - last);
       last = now;
-      if (this.active) { this.t += dt; this.tick(); }
+      this.tick();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -99,23 +106,23 @@ export class Game {
       running: true, paused: false, locked: false, safeUntil: 0,
       livesEarned: 0, nextLifeAt: LIFE_AT[0],
     });
-    this.clearEnemies();
     this.hi = getHi(mode.id);
     this.loadLevel(buildLevel(data, startLevel, this.usedRules));
-    this.announce(`Level ${startLevel}. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
     this.setPose('idle');
     this.dom.pup.classList.remove('safe');
     this.placePup(true);
     this.drawStats();
+    this.run();
   }
 
   stop() { this.running = false; this.clearTimers(); this.clearEnemies(); }
   pause() { if (this.running) this.paused = true; }
-  resume() { this.paused = false; }
+  resume() { this.paused = false; this.run(); }
   get active() { return this.running && !this.paused && !this.locked; }
   get canPause() { return this.running && !this.locked; }
 
   loadLevel(lv) {
+    this.clearEnemies();
     this.rule = lv.rule;
     this.pool = lv.pool;
     this.lastMunchAt = this.t;     // speed-bonus clock restarts each level
@@ -128,16 +135,16 @@ export class Game {
     // keep "x = 1" together when the rule wraps onto two lines
     this.dom.rule.textContent = this.rule.replace(/ = /g, '\u00a0=\u00a0');
     this.drawBoard();
+    this.announce(`Level ${this.level}. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
   }
 
   nextLevel() {
     this.level += 1;
     this.loadLevel(this.pending);
     this.pending = null;
-    this.clearEnemies();
-    this.announce(`Level ${this.level}. Rule: ${speak(this.rule)}. ${this.cellReport()}`);
     this.locked = false;
     this.drawStats();
+    this.run();
   }
 
   // ---------- actions ----------
@@ -148,7 +155,7 @@ export class Game {
     const r = Math.min(ROWS - 1, Math.max(0, this.pos.r + dy));
     if (c === this.pos.c && r === this.pos.r) return;
     this.pos = { c, r };
-    this.setPose(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
+    this.setPose(dirOf(dx, dy));
     this.busy = true;
     this.placePup();
     this.checkHit();
@@ -187,14 +194,19 @@ export class Game {
       return;
     }
 
-    // wrong munch: lose a life, remove the value, explain why
-    this.levelSlip = true;
+    // wrong munch: remove the value, explain why, lose a life
     cell.state = 'gone';
-    this.lives -= 1;
     this.drawCell(i);
+    this.loseLife(cell.why, `Wrong. ${speak(cell.why)}.`);
+  }
+
+  // after a wrong munch or an enemy hit: no perfect bonus this level, stunned, then safe for a while
+  loseLife(toastText, spokenText) {
+    this.levelSlip = true;
+    this.lives -= 1;
     this.drawStats();
-    this.toast(cell.why);
-    this.announce(`Wrong. ${speak(cell.why)}. ${this.livesReport()}`);
+    this.toast(toastText);
+    this.announce(`${spokenText} ${this.livesReport()}`);
     this.stun();
     this.makeSafe();
     if (this.lives <= 0) {
@@ -207,7 +219,7 @@ export class Game {
     this.locked = true;
     // clear bonus 50 × step, plus 50 × step more for a perfect level (no wrong munches, no hits)
     const bonus = 50 * stepOf(this.level);
-    const perfect = this.levelSlip ? 0 : 50 * stepOf(this.level);
+    const perfect = this.levelSlip ? 0 : bonus;
     const extra = this.addPoints(bonus + perfect);
     this.drawStats();
     if (this.level >= MAX_LEVEL) { this.later(700, () => this.end(true)); return; }
@@ -236,10 +248,10 @@ export class Game {
     }
     // move
     let moved = false;
-    for (const e of this.enemies) this.animateDig(e);
+    for (const e of this.enemies) this.animateAction(e);
     for (const e of [...this.enemies]) {
       if (this.t < e.nextStep) continue;
-      if (e.digStart != null) continue;   // still digging or swapping: wait for the picture to finish
+      if (e.actStart != null) continue;   // still digging or swapping: wait for the picture to finish
       const ms = stepMs(this.level) * TYPES[e.type].pace;
       if (e.warn) {
         // warning over: show the enemy just outside the fence, then roll in shortly after
@@ -249,27 +261,17 @@ export class Game {
       }
       e.nextStep += ms;
       Object.assign(e, TYPES[e.type].step(e, this.pos, (c, r) => this.cells[r * COLS + c].state === 'full'));
-      if (e.dx) e.face = Math.sign(e.dx);
       this.placeEnemy(e);
       moved = true;
       if (onBoard(e)) {
         e.entered = true;
-        const T = TYPES[e.type], here = e.r * COLS + e.c;
-        if (T.digs && T.digsAtEnd) {
-          // stop on an empty cell, play the dig, and fill the cell at the end (see animateDig)
-          if (this.cells[here].state !== 'full' && this.pool && (e.digs ?? 0) < (T.maxDigs ?? Infinity) && Math.random() < (T.digChance ?? 1)) {
-            e.digs = (e.digs ?? 0) + 1;
-            e.digStart = this.t; e.digCell = here;
-            e.nextStep = Math.max(e.nextStep, this.t + T.digFrames.reduce((sum, [, ms]) => sum + ms, 0));
-          }
-        } else if (T.digs && this.dig(here)) e.digStart = this.t;
-        if (T.swaps && T.swapsAtEnd) {
-          // stop on a full cell, play the swap pose, and swap the value at the end (see animateDig)
-          if (this.cells[here].state === 'full' && this.pool && Math.random() < (T.swapChance ?? 1)) {
-            e.digStart = this.t; e.swapCell = here;
-            e.nextStep = Math.max(e.nextStep, this.t + T.digFrames.reduce((sum, [, ms]) => sum + ms, 0));
-          }
-        } else if (T.swaps && this.swap(here) && T.digFrames) e.digStart = this.t;
+        // stop to dig or swap here? the effect lands partway through the action's frames (see animateAction)
+        const A = TYPES[e.type].action, here = e.r * COLS + e.c;
+        if (A && this.pool && A.wants(this.cells[here]) && (e.acts ?? 0) < A.max && Math.random() < A.chance) {
+          e.acts = (e.acts ?? 0) + 1;
+          e.actStart = this.t; e.actCell = here;
+          e.nextStep = Math.max(e.nextStep, this.t + A.total);
+        }
       } else if (e.entered) { this.removeEnemy(e, Math.min(ms, 400)); continue; }
     }
     if (moved) { this.drawHot(); this.checkHit(); }
@@ -279,51 +281,44 @@ export class Game {
   spawn(forceType) {
     const types = spawnableTypes(this.level, this.enemies.map(e => e.type));
     if (!forceType && !types.length) return false;
-    const type = forceType ?? types[Math.floor(Math.random() * types.length)];
+    const type = forceType ?? pickOne(types);
     // don't come in at the same spot as an enemy already on its way in
     let entry = TYPES[type].spawn();
     for (let tries = 0; tries < 8 && this.enemies.some(o => !o.entered && o.c === entry.c && o.r === entry.r); tries++) {
       entry = TYPES[type].spawn();
     }
     const e = { type, ...entry, nextStep: this.t + WARN_MS, entered: false };
-    e.face = e.dx < 0 ? -1 : 1;
     e.el = document.createElement('div');
     e.el.className = 'enemy';
-    e.el.style.backgroundImage = `url("${spriteUrl(TYPES[type].sprite)}")`;
     e.el.hidden = true;
     e.warn = document.createElement('div');
     e.warn.className = 'warn';
     this.dom.board.append(e.el, e.warn);
     this.enemies.push(e);
-    this.placeEnemy(e, true);
-    const where = { left: 'left', right: 'right', top: 'top', bottom: 'bottom' }[e.side];
+    this.placeEnemy(e, true);    // also sets its picture for the way it's heading
     const lane = e.side === 'left' || e.side === 'right' ? `row ${e.r + 1}` : `column ${e.c + 1}`;
-    this.announce(`${ENEMY_NAMES[type]} coming from the ${where}, ${lane}.`);
+    this.announce(`${TYPES[type].name} coming from the ${e.side}, ${lane}.`);
     return true;
   }
 
   placeEnemy(e, instant = false) {
-    const cell = this.cell;
-    // types with a picture per direction show the right one; others flip to face their way
-    const dirs = TYPES[e.type].sprites;
-    if (dirs) {
-      const dir = e.dx > 0 ? 'right' : e.dx < 0 ? 'left' : e.dy > 0 ? 'down' : 'up';
-      if (e.dir !== dir && e.digStart == null) {
-        e.dir = dir;
-        e.el.style.backgroundImage = `url("${spriteUrl(dirs[dir])}")`;
-        const big = !!TYPES[e.type].big;
-        e.el.classList.toggle('big', big);
-        e.el.classList.toggle('wide', !big && (dir === 'left' || dir === 'right'));   // side views are 1.5 cells wide
-        e.el.classList.toggle('tall', !big && (TYPES[e.type].tall ?? []).includes(dir));
-      }
+    const { cell, frame } = this;
+    const T = TYPES[e.type];
+    // show the picture for the direction of travel (kept while digging or swapping)
+    const dir = dirOf(e.dx, e.dy);
+    if (e.dir !== dir && e.actStart == null) {
+      e.dir = dir;
+      e.el.style.backgroundImage = `url("${spriteUrl(T.sprites[dir])}")`;
+      const big = !!T.big;
+      e.el.classList.toggle('big', big);
+      e.el.classList.toggle('wide', !big && (dir === 'left' || dir === 'right'));   // side views are 1.5 cells wide
+      e.el.classList.toggle('tall', !big && (T.tall ?? []).includes(dir));
     }
-    const flip = !dirs && e.face < 0 ? ' scaleX(-1)' : '';
-    const glide = Math.min(stepMs(this.level) * TYPES[e.type].pace * 0.6, 400);
+    const glide = Math.min(stepMs(this.level) * T.pace * 0.6, 400);
     e.el.style.transition = instant ? 'none' : `transform ${glide}ms linear`;
-    e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)${flip}`;
+    e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)`;
     if (e.warn) {
       // red bar flashes on the fence segment where the enemy will enter
-      const frame = parseFloat(this.dom.board.style.getPropertyValue('--frame')) || 8;
       const thick = Math.max(frame + 4, Math.round(cell * 0.14));
       const w = this.dom.board.clientWidth, h = this.dom.board.clientHeight;
       const along = { left: frame + e.r * cell, right: frame + e.r * cell, top: frame + e.c * cell, bottom: frame + e.c * cell }[e.side];
@@ -346,30 +341,23 @@ export class Game {
     return true;
   }
 
-  // plays the digging (or swapping) frames, then returns to the walking picture
-  animateDig(e) {
-    const frames = TYPES[e.type].digFrames;
-    if (!frames || e.digStart == null) return;
-    const elapsed = this.t - e.digStart;
-    const total = frames.reduce((sum, [, ms]) => sum + ms, 0);
-    // the goblin's swap and the sasquatch's dig land partway through the picture (swapAt, digAt); otherwise at the end
-    const swapAt = TYPES[e.type].swapAt ?? total;
-    if (e.swapCell != null && elapsed >= swapAt) { this.swap(e.swapCell); e.swapCell = null; this.drawHot(); }
-    const digAt = TYPES[e.type].digAt ?? total;
-    if (e.digCell != null && elapsed >= digAt) { this.dig(e.digCell); e.digCell = null; this.drawHot(); }
-    if (elapsed < total) {
+  // plays a dig or swap's frames, applies it `at` ms in, then returns to the walking picture
+  animateAction(e) {
+    const A = TYPES[e.type].action;
+    if (!A || e.actStart == null) return;
+    const elapsed = this.t - e.actStart;
+    if (e.actCell != null && elapsed >= A.at) { this[A.apply](e.actCell); e.actCell = null; this.drawHot(); }
+    if (elapsed < A.total) {
       let at = elapsed, frame = null;
-      for (const [name, ms] of frames) { if (at < ms) { frame = name; break; } at -= ms; }
-      // a null frame keeps the walking picture (the sasquatch's pause before he digs)
+      for (const [name, ms] of A.frames) { if (at < ms) { frame = name; break; } at -= ms; }
+      // a null frame keeps the walking picture (the pause before the action)
       if (frame && e.frame !== frame) {
-        const cls = TYPES[e.type].frameClass ?? 'digging';    // the sasquatch's dig picture is 2 cells wide
-        e.frame = frame; e.el.style.backgroundImage = `url("${spriteUrl(frame)}")`; if (cls) e.el.classList.add(cls);
+        e.frame = frame; e.el.style.backgroundImage = `url("${spriteUrl(frame)}")`;
+        if (A.frameClass) e.el.classList.add(A.frameClass);
       }
       return;
     }
-    if (e.digCell != null) { this.dig(e.digCell); e.digCell = null; this.drawHot(); }
-    if (e.swapCell != null) { this.swap(e.swapCell); e.swapCell = null; this.drawHot(); }
-    e.digStart = null; e.frame = null; e.dir = null;
+    e.actStart = null; e.frame = null; e.dir = null;
     e.el.classList.remove('digging');
     this.placeEnemy(e);        // puts the walking picture back
   }
@@ -399,31 +387,22 @@ export class Game {
     for (const e of this.enemies) { e.el.remove(); e.warn?.remove(); }
     this.enemies = [];
     this.nextSpawnAt = this.t + FIRST_SPAWN_MS;
-    this.drawHot?.();
+    this.drawHot();
   }
 
   checkHit() {
     if (!this.active || this.safeUntil) return;
     const e = this.enemies.find(x => !x.warn && onBoard(x) && x.c === this.pos.c && x.r === this.pos.r);
     if (!e) return;
-    this.levelSlip = true;
-    this.lives -= 1;
-    this.drawStats();
-    this.toast(TYPES[e.type].hitText);
-    this.announce(`${TYPES[e.type].hitText} ${this.livesReport()}`);
-    if (TYPES[e.type].leavesAfterHit) leave(e);
-    this.stun();
-    this.makeSafe();
-    if (this.lives <= 0) {
-      this.locked = true;
-      this.later(STUN_MS, () => this.end(false));
-    }
+    const T = TYPES[e.type];
+    if (T.leavesAfterHit) leave(e);
+    this.loseLife(T.hitText, T.hitText);
   }
 
   // ---------- speed bonus ----------
   // floating "+40 Quick!" over a munched cell
   popup(i, text) {
-    const frame = parseFloat(this.dom.board.style.getPropertyValue('--frame')) || 8;
+    const { frame } = this;
     const el = document.createElement('div');
     el.className = 'pop';
     el.textContent = text;
@@ -534,20 +513,29 @@ export class Game {
     const frame = Math.round(Math.max(5, Math.min(14, w * 0.014)));
     const cell = Math.max(24, Math.floor(Math.min((w - frame * 2) / COLS, (h - frame * 2) / ROWS)));
     this.cell = cell;
+    this.frame = frame;
     this.dom.board.style.setProperty('--cell', `${cell}px`);
     this.dom.board.style.setProperty('--frame', `${frame}px`);
     this.dom.play.style.setProperty('--board-h', `${cell * ROWS + frame * 2}px`);
+    this.measurer(true);     // fonts may have changed since last time
     this.textEls.forEach((s, i) => this.sizeText(s, this.cells?.[i]?.text ?? ''));
     this.placePup(true);
     for (const e of this.enemies) this.placeEnemy(e, true);
   }
 
+  // canvas set to the cells' font at 100px, for measuring text; every cell uses the same font
+  measurer(refresh = false) {
+    if (!this.ctx) this.ctx = document.createElement('canvas').getContext('2d');
+    if (refresh || !this.fontSet) {
+      this.ctx.font = `700 100px ${getComputedStyle(this.textEls[0]).fontFamily || 'sans-serif'}`;
+      this.fontSet = true;
+    }
+    return this.ctx;
+  }
+
   // largest size (up to 40% of the cell) at which the text fits the cell, measured in the real font
   sizeText(el, text) {
-    if (!Game.ctx) Game.ctx = document.createElement('canvas').getContext('2d');
-    const ctx = Game.ctx;
-    ctx.font = `700 100px ${getComputedStyle(el).fontFamily || 'sans-serif'}`;
-    const per100 = Math.max(1, ctx.measureText(text || '0').width);
+    const per100 = Math.max(1, this.measurer().measureText(text || '0').width);
     const size = Math.min(this.cell * 0.4, (this.cell * 0.86 * 100) / per100);
     el.style.fontSize = `${Math.floor(size)}px`;
   }
@@ -587,6 +575,10 @@ export class Game {
     d.hi.textContent = this.hi.toLocaleString();
     d.level.textContent = this.level;
     const slots = Math.max(START_LIVES, this.lives);
+    // the icons only change when lives do
+    if (this.drawnLives === this.lives && this.drawnSlots === slots) return;
+    this.drawnLives = this.lives;
+    this.drawnSlots = slots;
     const icons = () => Array.from({ length: slots }, (_, i) => {
       const img = document.createElement('img');
       img.src = spriteUrl('dog_idle');

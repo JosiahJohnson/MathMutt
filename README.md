@@ -98,8 +98,9 @@ After the first visit it works without a connection. When you publish changes, b
 | `src/rules.js` | Loads question data and builds each level |
 | `src/input.js` | Keyboard, swipe and tap |
 | `src/leaderboard.js`, `src/storage.js` | Local leaderboards and hi scores |
+| `src/music.js` | Menu and gameplay music, and the music on/off setting |
 | `data/modes/` | Question data: `index.json` plus one file per mode |
-| `assets/` | Sprites, lawn tiles and app icons |
+| `assets/` | Sprites, lawn tiles, app icons and music (`assets/audio/`) |
 | `scripts/check-data.mjs` | Checks every question file |
 | `tools/make_*.py` | Helpers that generate the Equals, Solve for x, Evaluate, Equivalent expressions, Polynomial degree and Roots question files |
 
