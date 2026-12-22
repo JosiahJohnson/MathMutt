@@ -106,6 +106,36 @@ export function buildLevel(data, level, usedRules) {
   return data.kind === 'generated' ? generated(data, level, usedRules) : authored(data, level, usedRules);
 }
 
+// Every a+b and a−b a band allows that equals value: [{ text, value, op, regroup }]
+function expressions(band, value) {
+  const out = new Map();
+  const lowest = digits => 10 ** (digits - 1), highest = digits => 10 ** digits - 1;
+  const carries = (a, b) => { for (; a && b; a = Math.floor(a / 10), b = Math.floor(b / 10)) if (a % 10 + b % 10 > 9) return true; return false; };
+  const put = (text, op, regroup) => out.set(text, { text, value, op, regroup });
+  for (const [p, q] of band.add ?? []) for (let b = lowest(q); b <= highest(q); b++) {
+    const a = value - b;
+    if (a < lowest(p) || a > highest(p)) continue;
+    put(`${a}+${b}`, '+', carries(a, b));
+    put(`${b}+${a}`, '+', carries(a, b));
+  }
+  for (const [p, q] of band.sub ?? []) for (let b = lowest(q); b <= highest(q); b++) {
+    const a = value + b;
+    if (a < lowest(p) || a > Math.min(highest(p), band.maxMinuend ?? Infinity)) continue;
+    put(`${a}−${b}`, '−', carries(value, b));      // a − b borrows exactly when value + b carries
+  }
+  return [...out.values()];
+}
+
+// n expressions, half additions and half subtractions as far as there are enough different ones
+function mixOps(list, n) {
+  const plus = list.filter(x => x.op === '+'), minus = list.filter(x => x.op === '−');
+  let m = Math.min(Math.round(n / 2), minus.length);
+  const p = Math.min(n - m, plus.length);
+  m = Math.min(n - p, minus.length);
+  const out = [...draw(plus, p), ...draw(minus, m)];
+  return out.length < n ? [...out, ...draw(list, n - out.length)] : out;
+}
+
 export const generators = {
   // multiples and factors get their number (band.n) from the mode's pool schedule
   multiples(band) {
@@ -147,41 +177,39 @@ export const generators = {
     return { vars: { n }, good, bad: [...bad] };
   },
 
-  primes(band) {
-    const isPrime = v => { if (v < 2) return false; for (let d = 2; d * d <= v; d++) if (v % d === 0) return false; return true; };
-    const good = [], bad = [];
-    for (let v = 1; v <= band.max; v++) (isPrime(v) ? good : bad).push(v);
-    // mostly odd non-primes (9, 15, 21 …): they look prime; a few evens and 1
-    const tricky = bad.filter(v => v % 2 === 1 || v === 2);
-    const evens = bad.filter(v => v % 2 === 0);
-    const wrong = [...tricky, ...tricky, ...evens.filter((_, i) => i % 3 === 0)];
-    const why = v => {
-      if (v === 1) return '1 is not prime: a prime has exactly two factors';
-      for (let d = 2; d * d <= v; d++) if (v % d === 0) return `${v} = ${d} × ${v / d}, so it is not prime`;
-      return `${v} is not prime`;
-    };
-    return { vars: { max: band.max }, good, bad: wrong, why };
-  },
+  // Addition and subtraction expressions equal to a target. The band gives:
+  // targets (a list) or range [lowest, highest]: a target from a range is never used twice in a run;
+  // add, sub: the digit counts of the two numbers, e.g. [[2, 1]] for 14+3 or 3+14, and 17−3;
+  // maxRegroup: most cells on the board that need carrying or borrowing;
+  // halfPlain: nearly half the cells need no carrying or borrowing.
+  addsub(band, last, history = []) {
+    let targets = band.targets ?? Array.from({ length: band.range[1] - band.range[0] + 1 }, (_, i) => band.range[0] + i);
+    targets = targets.filter(n => n !== last && !(band.range && history.includes(n)));
+    const target = pickOne(targets);
+    // wrong answers are near the target, or ten away for two-digit numbers and up (a forgotten carry or borrow)
+    const offsets = band.targets && target < 10 ? [-3, -2, -1, 1, 2, 3] : [-10, -2, -1, 1, 2, 10];
+    const good = expressions(band, target);
+    const bad = offsets.filter(d => target + d > 0).flatMap(d => expressions(band, target + d));
 
-  // Greater than / less than / between / at least / at most, with negatives in later bands
-  inequality(band, last) {
-    const fmt = v => (v < 0 ? `−${-v}` : String(v));
-    const lo = band.neg ? -Math.floor(band.max / 2) : 0, hi = band.max;
-    const fresh = band.kinds.filter(k => !String(last).startsWith(k));
-    const kind = pickOne(fresh.length ? fresh : band.kinds);
-    const gap = kind === 'between' ? 10 + rand(Math.max(2, Math.floor((hi - lo) * 0.15))) : 0;
-    const n = lo + 9 + rand(Math.max(1, hi - lo - 18 - gap));       // leave room on both sides
-    const m = n + gap;                                             // upper end for "between"
-    const test = { gt: v => v > n, lt: v => v < n, ge: v => v >= n, le: v => v <= n, between: v => v > n && v < m }[kind];
-    const phrase = { gt: `greater than ${fmt(n)}`, lt: `less than ${fmt(n)}`, ge: `at least ${fmt(n)}`, le: `at most ${fmt(n)}`, between: `between ${fmt(n)} and ${fmt(m)}` }[kind];
-    // values near the boundary make the best questions
-    const w = Math.max(9, Math.floor((hi - lo) * 0.3));
-    const good = [], bad = [];
-    for (let v = Math.max(lo, n - w); v <= Math.min(hi, (kind === 'between' ? m : n) + w); v++) (test(v) ? good : bad).push(v);
-    for (const edge of kind === 'between' ? [n, m] : [n]) if (!test(edge)) bad.push(edge, edge);   // the boundary itself, twice
-    const ruleText = phrase[0].toUpperCase() + phrase.slice(1);
-    return { vars: { key: kind + n }, good: good.map(fmt), bad: bad.map(fmt), ruleText,
-      why: v => `${v} is not ${phrase}` };
+    const k = correctCount(band.correct), w = CELLS - k;
+    const easy = list => list.filter(x => !x.regroup), hard = list => list.filter(x => x.regroup);
+    let cells, from = { good, bad };
+    if (band.halfPlain) {
+      const kEasy = Math.floor((k - 1) / 2), wEasy = Math.floor(w / 2);
+      cells = { good: [...mixOps(easy(good), kEasy), ...mixOps(hard(good), k - kEasy)],
+        bad: [...mixOps(easy(bad), wEasy), ...mixOps(hard(bad), w - wEasy)] };
+    } else if (band.maxRegroup) {
+      const total = band.maxRegroup - rand(3);
+      const kHard = hard(good).length ? Math.round(total * k / CELLS) : 0;    // nothing that makes 99 needs a carry
+      cells = { good: [...mixOps(hard(good), kHard), ...mixOps(easy(good), k - kHard)],
+        bad: [...mixOps(hard(bad), total - kHard), ...mixOps(easy(bad), w - total + kHard)] };
+      from = { good: easy(good), bad: easy(bad) };      // digs and swaps can't push the board over the limit
+    } else cells = { good: mixOps(good, k), bad: mixOps(bad, w) };
+
+    const value = new Map(bad.map(x => [x.text, x.value]));
+    const texts = list => list.map(x => x.text);
+    return { vars: { key: target, target }, good: texts(from.good), bad: texts(from.bad),
+      cells: { good: texts(cells.good), bad: texts(cells.bad) }, why: t => `${t} = ${value.get(t)}, not ${target}` };
   },
 
   // Equivalent fractions: 2/3 = 4/6 = 10/15; wrong ones are classic slips
@@ -245,13 +273,19 @@ function generated(data, level, usedRules) {
     band = { ...band, n };
   }
   // usedRules.last keeps the previous level's rule so it is not repeated straight away
-  const { vars, good, bad, why, ruleText } = make(band, usedRules.last);
+  usedRules.history ??= [];
+  const { vars, good, bad, why, ruleText, cells } = make(band, usedRules.last, usedRules.history);
   usedRules.last = vars.key ?? Object.entries(vars).map(([k, v]) => k + v).join();
-  const pool = {
-    correct: good.map(v => ({ text: String(v), correct: true })),
-    wrong: bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
-  };
-  return { rule: ruleText ?? fillIn(data.ruleText, vars), cells: fromPool(pool, band.correct), pool };
+  usedRules.history.push(usedRules.last);
+  const toPool = lists => ({
+    correct: lists.good.map(v => ({ text: String(v), correct: true })),
+    wrong: lists.bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
+  });
+  const pool = toPool({ good, bad });
+  // a generator may choose the board's cells itself; otherwise they are drawn from the pool
+  const chosen = cells && toPool(cells);
+  return { rule: ruleText ?? fillIn(data.ruleText, vars), pool,
+    cells: chosen ? shuffle([...chosen.correct, ...chosen.wrong]) : fromPool(pool, band.correct) };
 }
 
 function authored(data, level, usedRules) {

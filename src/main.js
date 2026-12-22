@@ -8,7 +8,7 @@ import * as music from './music.js';
 
 const $ = id => document.getElementById(id);
 const screens = [...document.querySelectorAll('.screen')];
-const OVERLAYS = ['ovPause', 'ovClear', 'ovOver'];
+const OVERLAYS = ['ovPause', 'ovClear', 'ovOver', 'ovBoard'];
 let screen = 'menu';
 let overlay = null;           // id of the open pop-up, if any
 let history = [];             // [{ screen, overlay, focus }] to go Back to
@@ -20,11 +20,12 @@ let updateReady = false;      // a newer version of the game has taken over this
 
 // ---------- screens and pop-ups ----------
 // Every screen and pop-up change goes through here, and the music follows from them:
-// gameplay music in a game (quieter while paused), game-over music on the game-over pop-up, menu music everywhere else.
+// gameplay music in a game (quieter while paused), game-over music on the game-over pop-up and the board view
+// it opens, menu music everywhere else.
 function setOverlay(ov) {
   overlay = ov;
   OVERLAYS.forEach(o => { $(o).hidden = o !== ov; });
-  music.setTrack(screen !== 'game' ? 'menu' : ov === 'ovOver' ? 'over' : 'game');
+  music.setTrack(screen !== 'game' ? 'menu' : ov === 'ovOver' || ov === 'ovBoard' ? 'over' : 'game');
   music.setDucked(ov === 'ovPause');
 }
 function show(id, ov = null) {
@@ -72,11 +73,13 @@ attachInput($('play'), {
   munch() {
     if (screen !== 'game') return;
     if (overlay === 'ovClear') continueLevel();
+    else if (overlay === 'ovBoard') hideBoard();
     else if (!overlay) game.munch();
   },
   pause() {
     if (screen !== 'game') return;
     if (overlay === 'ovPause') resume();
+    else if (overlay === 'ovBoard') hideBoard();
     else if (!overlay) pauseGame();
   },
   music: () => toggleMusic(),
@@ -97,7 +100,8 @@ async function startGame(entry) {
     alertBox(err.message);
     return;
   }
-  $('modeChip').textContent = entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`;
+  // the zero-width space lets "Addition/Subtraction" wrap after the slash
+  $('modeChip').textContent = (entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`).replace('/', '/\u200b');
   $('ruleMode').textContent = entry.name;
   history = [{ screen: 'menu' }, { screen: 'modes' }];
   document.activeElement?.blur();
@@ -195,9 +199,25 @@ function showOver({ won, score, level }) {
   newEntryId = counts && lb.qualifies(currentMode.id, score) ? lb.addScore(currentMode.id, { score, level }) : null;
   const rank = newEntryId ? lb.getBoard(currentMode.id).findIndex(e => e.id === newEntryId) + 1 : 0;
   $('oMsg').textContent = !counts ? `Debug start at level ${game.startLevel}: score not saved` : rank === 1 ? 'New best score!' : rank ? `#${rank} on the leaderboard` : '';
+  $('oSee').hidden = !game.missed.length;    // nothing to show after a win
   setOverlay('ovOver');
   $('oAgain').focus();
 }
+// the board with the missed answers highlighted, and back to the game-over pop-up
+function seeBoard() {
+  $('game').classList.add('reviewing');
+  setOverlay('ovBoard');
+  game.review(true);
+  $('bBack').focus();
+}
+function hideBoard() {
+  $('game').classList.remove('reviewing');
+  game.review(false);
+  setOverlay('ovOver');
+  $('oSee').focus();
+}
+$('oSee').addEventListener('click', seeBoard);
+$('ovBoard').addEventListener('click', hideBoard);   // a click anywhere, the button included
 $('oAgain').addEventListener('click', () => startGame(currentMode));
 // Back from the leaderboard returns to this pop-up (history keeps it)
 $('oBoard').addEventListener('click', () => {

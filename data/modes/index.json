@@ -4,36 +4,22 @@
   {
    "id": "multiples",
    "name": "Multiples",
-   "group": "Number sense",
+   "group": "Grade 3-4",
    "file": "multiples.json",
    "inV1": true
   },
   {
    "id": "factors",
    "name": "Factors",
-   "group": "Number sense",
+   "group": "Grade 3-4",
    "file": "factors.json",
    "inV1": true
   },
   {
-   "id": "primes",
-   "name": "Primes",
-   "group": "Number sense",
-   "file": "primes.json",
-   "inV1": true
-  },
-  {
-   "id": "inequality",
-   "name": "Inequality",
-   "group": "Number sense",
-   "file": "inequality.json",
-   "inV1": true
-  },
-  {
-   "id": "equals",
-   "name": "Equals",
-   "group": "Arithmetic",
-   "file": "equals.json",
+   "id": "addsub",
+   "name": "Addition/Subtraction",
+   "group": "Grade 3-4",
+   "file": "addsub.json",
    "inV1": true
   },
   {

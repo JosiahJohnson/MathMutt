@@ -44,7 +44,7 @@
       <button class="btn" id="musicBtn" aria-pressed="true">Music: On</button>
       <button class="btn" id="installBtn" hidden>Install game</button>
     </nav>
-    <p class="version">Version 1.10</p>
+    <p class="version">Version 1.11</p>
     <div class="debug-panel" id="debugPanel" hidden>
       <h2>Debug</h2>
       <div class="dbg-row">
@@ -175,11 +175,17 @@
       <p class="saved" id="oMsg"></p>
       <div class="stack-btns">
         <button class="btn big" id="oAgain">Play again</button>
+        <button class="btn" id="oSee">See what you missed</button>
         <button class="btn" id="oModes">Change mode</button>
         <button class="btn" id="oBoard">View leaderboard</button>
         <button class="btn" id="oMenu">Main menu</button>
       </div>
     </div>
+  </div>
+
+  <!-- after game over: the board with the missed answers highlighted; a tap anywhere or Space goes back -->
+  <div class="overlay see-board" id="ovBoard" hidden role="dialog" aria-modal="true" aria-label="The answers you missed">
+    <button class="btn" id="bBack"><span class="touch-only">Tap the screen to go back</span><span class="keys-only">Press Space or click to go back</span></button>
   </div>
 
   <p class="loading" id="loading">Loading…</p>

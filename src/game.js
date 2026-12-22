@@ -1,7 +1,7 @@
 // Game state, rules of play and drawing the board.
 import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell, dirOf, pickOne } from './rules.js';
 import { getHi, setHi } from './leaderboard.js';
-import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
+import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, LOOK_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
 const START_LIVES = 3;
 const MAX_LIVES = 5;
@@ -47,7 +47,8 @@ export const speak = text => String(text)
   .replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/÷/g, ' divided by ')
   .replace(/(\d)\/(\d)/g, '$1 over $2').replace(/%/g, ' percent')
   .replace(/\+/g, ' plus ').replace(/=/g, ' equals ').replace(/\s+/g, ' ').trim();
-for (const name of Object.values(POSES)) new Image().src = spriteUrl(name); // preload
+// preload, so a change of picture shows at once
+for (const name of [...Object.values(POSES), ...Object.values(TYPES).flatMap(T => Object.values(T.sprites))]) new Image().src = spriteUrl(name);
 
 export class Game {
   constructor(dom, hooks) {
@@ -230,6 +231,19 @@ export class Game {
     this.hooks.onGameOver({ won, score: this.score, level: this.level });
   }
 
+  // ---------- board review after game over ----------
+  // right answers still on the board
+  get missed() { return this.cells.filter(c => c.correct && c.state === 'full'); }
+
+  // on: takes the enemies away and highlights the answers the player missed; off: puts the board back to normal
+  review(on) {
+    this.reviewing = on;
+    if (on) this.clearEnemies();
+    this.dom.board.classList.toggle('review', on);
+    this.drawBoard();
+    if (on) this.announce(`${this.missed.length} left to find for ${speak(this.rule)}: ${this.missed.map(c => speak(c.text)).join(', ')}.`);
+  }
+
   // ---------- enemies ----------
   tick() {
     if (this.safeUntil && this.t >= this.safeUntil) { this.safeUntil = 0; this.dom.pup.classList.remove('safe'); }
@@ -246,9 +260,15 @@ export class Game {
     let moved = false;
     for (const e of this.enemies) this.animateAction(e);
     for (const e of [...this.enemies]) {
-      if (this.t < e.nextStep) continue;
       if (e.actStart != null) continue;   // still digging or swapping: wait for the picture to finish
-      const ms = stepMs(this.level) * TYPES[e.type].pace;
+      const T = TYPES[e.type];
+      if (T.looks && !e.warn && !e.plan && this.t >= e.nextStep - LOOK_MS) {
+        // choose the next step early and turn that way, so the player can see where the enemy is going
+        e.plan = this.planStep(e);
+        this.faceEnemy(e);
+      }
+      if (this.t < e.nextStep) continue;
+      const ms = stepMs(this.level) * T.pace;
       if (e.warn) {
         // warning over: show the enemy just outside the fence, then roll in shortly after
         e.warn.remove(); e.warn = null; e.el.hidden = false;
@@ -256,21 +276,27 @@ export class Game {
         continue;
       }
       e.nextStep += ms;
-      Object.assign(e, TYPES[e.type].step(e, this.pos, (c, r) => this.cells[r * COLS + c].state === 'full'));
+      Object.assign(e, e.plan ?? this.planStep(e));
+      e.plan = null;
       this.placeEnemy(e);
       moved = true;
       if (onBoard(e)) {
         e.entered = true;
         // stop to dig or swap here? the effect lands partway through the action's frames (see animateAction)
-        const A = TYPES[e.type].action, here = e.r * COLS + e.c;
+        const A = T.action, here = e.r * COLS + e.c;
         if (A && this.pool && A.wants(this.cells[here]) && (e.acts ?? 0) < A.max && Math.random() < A.chance) {
           e.acts = (e.acts ?? 0) + 1;
           e.actStart = this.t; e.actCell = here;
-          e.nextStep = Math.max(e.nextStep, this.t + A.total);
+          e.nextStep = Math.max(e.nextStep, this.t + A.total + (T.looks ? LOOK_MS : 0));
         }
       } else if (e.entered) { this.removeEnemy(e, Math.min(ms, 400)); continue; }
     }
     if (moved) { this.drawHot(); this.checkHit(); }
+  }
+
+  // the enemy's next cell { c, r }; also points e.dx, e.dy that way
+  planStep(e) {
+    return TYPES[e.type].step(e, this.pos, (c, r) => this.cells[r * COLS + c].state === 'full');
   }
 
   // adds one enemy of a type the level's limits allow; returns false if none can join right now
@@ -297,20 +323,23 @@ export class Game {
     return true;
   }
 
+  // show the picture for the direction of travel (kept while digging or swapping)
+  faceEnemy(e) {
+    const T = TYPES[e.type];
+    const dir = dirOf(e.dx, e.dy);
+    if (e.dir === dir || e.actStart != null) return;
+    e.dir = dir;
+    e.el.style.backgroundImage = `url("${spriteUrl(T.sprites[dir])}")`;
+    const big = !!T.big;
+    e.el.classList.toggle('big', big);
+    e.el.classList.toggle('wide', !big && (dir === 'left' || dir === 'right'));   // side views are 1.5 cells wide
+    e.el.classList.toggle('tall', !big && (T.tall ?? []).includes(dir));
+  }
+
   placeEnemy(e, instant = false) {
     const { cell, frame } = this;
-    const T = TYPES[e.type];
-    // show the picture for the direction of travel (kept while digging or swapping)
-    const dir = dirOf(e.dx, e.dy);
-    if (e.dir !== dir && e.actStart == null) {
-      e.dir = dir;
-      e.el.style.backgroundImage = `url("${spriteUrl(T.sprites[dir])}")`;
-      const big = !!T.big;
-      e.el.classList.toggle('big', big);
-      e.el.classList.toggle('wide', !big && (dir === 'left' || dir === 'right'));   // side views are 1.5 cells wide
-      e.el.classList.toggle('tall', !big && (T.tall ?? []).includes(dir));
-    }
-    const glide = Math.min(stepMs(this.level) * T.pace * 0.6, 400);
+    this.faceEnemy(e);
+    const glide = Math.min(stepMs(this.level) * TYPES[e.type].pace * 0.6, 400);
     e.el.style.transition = instant ? 'none' : `transform ${glide}ms linear`;
     e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)`;
     if (e.warn) {
@@ -391,7 +420,11 @@ export class Game {
     const e = this.enemies.find(x => !x.warn && onBoard(x) && x.c === this.pos.c && x.r === this.pos.r);
     if (!e) return;
     const T = TYPES[e.type];
-    if (T.leavesAfterHit) leave(e);
+    if (T.leavesAfterHit) {
+      leave(e);
+      e.plan = null;      // forget the step it had chosen, and turn towards the exit first
+      e.nextStep = Math.max(e.nextStep, this.t + LOOK_MS);
+    }
     this.loseLife(T.hitText, T.hitText);
   }
 
@@ -552,6 +585,9 @@ export class Game {
     const cell = this.cells[i];
     this.tileEls[i].classList.toggle('eaten', cell.state === 'eaten');
     const s = this.textEls[i];
+    const missed = Boolean(this.reviewing && cell.correct && cell.state === 'full');
+    this.tileEls[i].classList.toggle('missed', missed);
+    s.classList.toggle('missed', missed);
     s.textContent = cell.state === 'full' ? cell.text : '';
     this.sizeText(s, cell.text);
   }

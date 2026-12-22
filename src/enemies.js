@@ -10,7 +10,7 @@ const WAVES = [
   { from: 5, max: 2, caps: { robot: 2, wolf: 1 } },
   { from: 8, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1 } },
   { from: 14, max: 2, caps: { robot: 2, wolf: 1, sasquatch: 1, goblin: 1 }, oneOf: ['wolf', 'sasquatch', 'goblin'] },
-  { from: 16, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },    // to the last level
+  { from: 18, max: 3, caps: { robot: 2, wolf: 2, sasquatch: 1, goblin: 1 } },    // to the last level
 ];
 const waveFor = level => WAVES.findLast(w => level >= w.from) ?? WAVES[0];
 
@@ -25,10 +25,11 @@ export function spawnableTypes(level, current) {
   return Object.keys(caps).filter(t => count(t) < caps[t] && !(sharedTaken && oneOf.includes(t)));
 }
 
-// Step interval shrinks from 1.2 s at level 1 to 0.5 s at level 20, the last level.
-export const stepMs = level => Math.round(1200 - (Math.min(level, 20) - 1) * (700 / 19));
+// Step interval shrinks from 1.56 s at level 1 to 0.65 s at level 20, the last level.
+export const stepMs = level => Math.round(1560 - (Math.min(level, 20) - 1) * (910 / 19));
 
 export const WARN_MS = 1000;           // red flash before an enemy enters
+export const LOOK_MS = 300;            // types with `looks` turn to face their next step this long before taking it
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level
 export const spawnGapMs = () => 1500 + Math.random() * 2000;
 
@@ -87,6 +88,7 @@ export const TYPES = {
     sprites: { right: 'enemy_wolf_right', left: 'enemy_wolf_left', down: 'enemy_wolf_down', up: 'enemy_wolf_up' },
     tall: ['up'],        // the back view is 1.5 cells tall
     pace: 1.2,           // steps a little slower than the robot
+    looks: true,
     leavesAfterHit: true,
     hitText: 'Nipped by the wolf!',
     spawn: edgeEntry,
@@ -121,6 +123,7 @@ TYPES.sasquatch = {
     max: SASQUATCH_DIGS,
   },
   pace: 1.1,
+  looks: true,
   hitText: 'Grabbed by the sasquatch!',
   spawn: edgeEntry,
   step(e) {

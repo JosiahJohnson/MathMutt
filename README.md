@@ -16,6 +16,7 @@ Each level shows a rule above the board, such as **Multiples of 3** or **Equals 
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
 - Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
 - A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster every level.
+- After a game over, **See what you missed** shows the board with the answers that were left highlighted. Tap anywhere or press Space to go back.
 - The lawn changes colour every 5 levels: green on 1–5, blue on 6–10, purple on 11–15 and red on 16–20.
 - Music plays on the menus, in games and on the game-over screen. Turn it on or off with the Music button on the main menu or pause screen, or the M key.
 
@@ -32,11 +33,9 @@ The game works with a keyboard alone and with screen readers, which announce the
 
 | Group | Mode | Example rule |
 | --- | --- | --- |
-| Number sense | Multiples | Multiples of 6 |
-| Number sense | Factors | Factors of 36 |
-| Number sense | Primes | Prime numbers |
-| Number sense | Inequality | Between −6 and 7 |
-| Arithmetic | Equals | Equals 12 |
+| Grade 3-4 | Multiples | Multiples of 6 |
+| Grade 3-4 | Factors | Factors of 36 |
+| Grade 3-4 | Addition/Subtraction | Equals 12 |
 | Arithmetic | Fractions | Equal to 3/8 |
 | Arithmetic | Decimals and percents | Equal to 0.25 |
 | Algebra | Solve for x | Solution is x = 3 |
@@ -55,13 +54,13 @@ The game works with a keyboard alone and with screen readers, which announce the
 | Sasquatch | Level 8 | Wanders and digs new values into empty cells |
 | Goblin | Level 14 | Hops around, diagonals included, swapping the values it lands on |
 
-Every enemy is announced by a red flash on the fence where it will come in. How many can be on the board at once:
+Every enemy is announced by a red flash on the fence where it will come in. The wolf and sasquatch turn to face the way they are going just before each step. How many can be on the board at once:
 
 | Levels | At once | Limits |
 | --- | --- | --- |
 | 1–4 | 1 | |
-| 5–15 | 2 | Only robots can come two at a time; on 14–15 just one wolf, sasquatch or goblin |
-| 16–20 | 3 | Up to 2 robots and 2 wolves; 1 sasquatch and 1 goblin |
+| 5–17 | 2 | Only robots can come two at a time; on 14–17 just one wolf, sasquatch or goblin |
+| 18–20 | 3 | Up to 2 robots and 2 wolves; 1 sasquatch and 1 goblin |
 
 ## Running it
 
@@ -103,14 +102,14 @@ After the first visit it works without a connection. When you publish changes, b
 | `data/modes/` | Question data: `index.json` plus one file per mode |
 | `assets/` | Sprites, lawn tiles, app icons and music (`assets/audio/`) |
 | `scripts/check-data.mjs` | Checks every question file |
-| `tools/make_*.py` | Helpers that generate the Equals, Solve for x, Evaluate, Equivalent expressions, Polynomial degree and Roots question files |
+| `tools/make_*.py` | Helpers that generate the Solve for x, Evaluate, Equivalent expressions, Polynomial degree and Roots question files |
 
 ## Question data
 
 Modes come in two kinds:
 
-- **Generated** (Multiples, Factors, Primes, Inequality, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
-- **Authored** (Equals, Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
+- **Generated** (Multiples, Factors, Addition/Subtraction, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
+- **Authored** (Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
 - **Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
 
 Before publishing changes to the question files, run:

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators, poolAt, bandFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
+import { generators, buildLevel, poolAt, bandFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
@@ -70,15 +70,6 @@ function runGenerator(id, b, at, oracle, least = 8) {
   }
 }
 const newGenerated = {
-  inequality: (b, at) => runGenerator('inequality', b, at, (g, c) => {
-    const ns = g.ruleText.match(/−?\d+/g).map(num), v = num(c), t = g.ruleText;
-    if (t.startsWith('Greater')) return v > ns[0];
-    if (t.startsWith('Less')) return v < ns[0];
-    if (t.startsWith('At least')) return v >= ns[0];
-    if (t.startsWith('At most')) return v <= ns[0];
-    if (t.startsWith('Between')) return v > ns[0] && v < ns[1];
-    throw new Error('unknown rule ' + t);
-  }),
   fractions: (b, at) => {
     for (const [p, q] of b.targets) if (gcd(p, q) !== 1) fail(at, `${p}/${q} is not in lowest terms`);
     runGenerator('fractions', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)));
@@ -88,6 +79,53 @@ const newGenerated = {
     runGenerator('decimals', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)), 6);
   },
 };
+
+// Addition/Subtraction: plays whole runs and checks every board against its level's limits
+function checkAddSub(data) {
+  const digits = n => String(n).length;
+  // worked out digit by digit, separately from the game's own test
+  const regroups = (a, op, b) => {
+    for (let i = 0; i < 3; i++) {
+      const x = Math.floor(a / 10 ** i) % 10, y = Math.floor(b / 10 ** i) % 10;
+      if (op === '+' ? x + y > 9 : x < y) return true;
+    }
+    return false;
+  };
+  for (let run = 0; run < 40; run++) {
+    const used = new Set(), targets = [];
+    for (let level = 1; level <= MAX_LEVEL; level++) {
+      const b = bandFor(data, level), at = `${data.id} level ${level}`;
+      const lv = buildLevel(data, level, used);
+      const target = Number(lv.rule.match(/^Equals (\d+)$/)?.[1]);
+      if (!(b.targets ? b.targets.includes(target) : target >= b.range[0] && target <= b.range[1])) return fail(at, `rule "${lv.rule}" is outside the level's targets`);
+      if (target === targets[targets.length - 1] || (b.range && targets.includes(target))) return fail(at, `target ${target} repeats`);
+      targets.push(target);
+      const read = c => {
+        const [, a, op, z] = c.text.match(/^([1-9]\d*)([+−])([1-9]\d*)$/) ?? [];
+        if (!op) { fail(at, `cannot read "${c.text}"`); return null; }
+        const x = Number(a), y = Number(z);
+        const sizes = (op === '+' ? b.add : b.sub) ?? [];
+        const fits = sizes.some(([p, q]) => (digits(x) === p && digits(y) === q) || (op === '+' && digits(x) === q && digits(y) === p));
+        if (!fits) fail(at, `"${c.text}" has the wrong kind of numbers`);
+        if (op === '−' && x > (b.maxMinuend ?? Infinity)) fail(at, `"${c.text}" starts above ${b.maxMinuend}`);
+        const v = op === '+' ? x + y : x - y;
+        if (v <= 0 || (v === target) !== c.correct) fail(at, `"${c.text}" marked ${c.correct ? 'correct' : 'wrong'} for ${target}`);
+        if (!c.correct && c.why !== `${c.text} = ${v}, not ${target}`) fail(at, `bad message for "${c.text}": ${c.why}`);
+        if (tooLong(c.text)) fail(at, `"${c.text}" is longer than ${MAX_CELL} characters`);
+        return { ...c, regroup: regroups(x, op, y) };
+      };
+      const cells = lv.cells.map(read), pool = [...lv.pool.correct, ...lv.pool.wrong].map(read);
+      if (errors.length) return;
+      const right = cells.filter(c => c.correct);
+      if (cells.length !== CELLS) fail(at, `${cells.length} cells`);
+      if (right.length < b.correct[0] || right.length > b.correct[1]) fail(at, `${right.length} correct cells`);
+      if (lv.pool.correct.length < 2 || lv.pool.wrong.length < 2) fail(at, `too few cells to dig or swap for ${target}`);
+      if (b.maxRegroup && (cells.filter(c => c.regroup).length > b.maxRegroup || pool.some(c => c.regroup))) fail(at, `more than ${b.maxRegroup} cells can need regrouping`);
+      const plain = right.filter(c => !c.regroup).length;
+      if (b.halfPlain && (plain * 2 >= right.length || plain * 2 < right.length - 2)) fail(at, `${plain} of ${right.length} correct cells need no regrouping`);
+    }
+  }
+}
 
 for (const m of index.modes) {
   if (ids.has(m.id)) fail('index.json', `duplicate mode id ${m.id}`);
@@ -130,15 +168,13 @@ for (const m of index.modes) {
     continue;
   }
 
+  if (data.id === 'addsub') { checkAddSub(data); continue; }
+
   if (data.kind === 'generated') {
     for (const b of data.bands) {
       const at = `${where} band ${b.levels}`;
-      if (data.id === 'primes') {
-        if (!(b.max >= 20)) fail(at, 'max must be at least 20');
-      } else if (newGenerated[data.id]) {
-        newGenerated[data.id](b, at);
-      } else fail(at, `no generator check for mode "${data.id}"`);
-      if (tooLong((b.max ?? 0) + 2)) fail(at, 'numbers too long for a cell');
+      if (newGenerated[data.id]) newGenerated[data.id](b, at);
+      else fail(at, `no generator check for mode "${data.id}"`);
     }
     continue;
   }
@@ -168,9 +204,8 @@ for (const m of index.modes) {
     const tryAll = (list, test) => {
       for (const c of list) { try { test(c); } catch (e) { fail(at, `cannot read "${c.cell ?? c}": ${e.message}`); } }
     };
-    // equals: each cell is arithmetic that must (or must not) give the target
-    // evaluate: the same, with the rule's variables (such as x) filled in
-    if (data.id === 'equals' || data.id === 'evaluate') {
+    // evaluate: each cell must (or must not) give the target with the rule's variables (such as x) filled in
+    if (data.id === 'evaluate') {
       const { target, ...vars } = r.vars;
       tryAll(r.correct, c => { const v = evaluate(c, vars); if (v !== target) fail(at, `correct cell "${c}" = ${v}, not ${target}`); });
       tryAll(r.wrong, w => {
