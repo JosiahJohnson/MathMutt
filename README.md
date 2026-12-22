@@ -33,9 +33,9 @@ The game works with a keyboard alone and with screen readers, which announce the
 
 | Group | Mode | Example rule |
 | --- | --- | --- |
-| Grade 3-4 | Multiples | Multiples of 6 |
-| Grade 3-4 | Factors | Factors of 36 |
-| Grade 3-4 | Addition/Subtraction | Equals 12 |
+| The Basics | Multiples | Multiples of 6 |
+| The Basics | Factors | Factors of 36 |
+| The Basics | Equals | Equals 12 |
 | Arithmetic | Fractions | Equal to 3/8 |
 | Arithmetic | Decimals and percents | Equal to 0.25 |
 | Algebra | Solve for x | Solution is x = 3 |
@@ -108,7 +108,7 @@ After the first visit it works without a connection. When you publish changes, b
 
 Modes come in two kinds:
 
-- **Generated** (Multiples, Factors, Addition/Subtraction, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
+- **Generated** (Multiples, Factors, Equals, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
 - **Authored** (Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
 - **Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
 

@@ -100,8 +100,7 @@ async function startGame(entry) {
     alertBox(err.message);
     return;
   }
-  // the zero-width space lets "Addition/Subtraction" wrap after the slash
-  $('modeChip').textContent = (entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`).replace('/', '/\u200b');
+  $('modeChip').textContent = entry.group === entry.name ? entry.name : `${entry.group} · ${entry.name}`;
   $('ruleMode').textContent = entry.name;
   history = [{ screen: 'menu' }, { screen: 'modes' }];
   document.activeElement?.blur();

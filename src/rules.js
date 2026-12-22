@@ -40,53 +40,34 @@ const shuffle = a => {
   return a;
 };
 const fillIn = (template, vars) => template.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
-export const bandFor = (data, level) =>
-  data.bands.find(b => level >= b.levels[0] && level <= b.levels[1]) ?? data.bands[data.bands.length - 1];
+// The entry that covers a level in a list of { levels: [first, last], ... }
+export const blockFor = (blocks, level) =>
+  blocks.find(b => level >= b.levels[0] && level <= b.levels[1]) ?? blocks[blocks.length - 1];
 
 // 11–15 correct cells out of 30 (37–50%) unless the band sets "correct": [min, max].
 const correctCount = (range = [11, 15]) => range[0] + rand(range[1] - range[0] + 1);
 
-// A mode's "pool" lists when numbers join and leave the selection: [{ from: 5, add: [36], remove: [12] }, ...].
-// Returns the numbers in play at a level.
-export function poolAt(schedule, level) {
-  const pool = new Set();
-  for (const step of schedule) {
-    if (step.from > level) break;
-    for (const n of step.add ?? []) pool.add(n);
-    for (const n of step.remove ?? []) pool.delete(n);
-  }
-  return [...pool];
+// A mode's "picks" list the numbers each block of levels chooses from: [{ levels: [1, 3], numbers: [12, 18, 20] }, ...].
+// No number comes up twice in a block (unless it has fewer numbers than levels) or on two levels in a row.
+// A block marked "unused" also leaves out every number used earlier in the run.
+// history holds the run's earlier picks: [{ level, n }, ...], oldest first.
+export function pickNumber(picks, level, history) {
+  const block = blockFor(picks, level);
+  const last = history[history.length - 1]?.n;
+  const used = new Set(history.filter(h => block.unused || h.level >= block.levels[0]).map(h => h.n));
+  const others = block.numbers.filter(n => n !== last);
+  const fresh = others.filter(n => !used.has(n));
+  return pickOne([fresh, others, block.numbers].find(list => list.length));
 }
 
-// Picks the next number from the pool. history holds earlier picks, oldest first.
-// Never the same as last level; before level `freshUntil` never a number already used;
-// otherwise numbers never used are most likely, then ones not used in the past three levels.
-export function pickFromPool(schedule, level, history, freshUntil = 0) {
-  const pool = poolAt(schedule, level);
-  const last = history[history.length - 1];
-  let choices = pool.filter(n => n !== last);
-  if (level <= freshUntil) {
-    const fresh = choices.filter(n => !history.includes(n));
-    if (fresh.length) choices = fresh;
-  }
-  if (!choices.length) choices = pool;
-  const weight = n => {
-    const ago = history.length - history.lastIndexOf(n);      // 1 = last level
-    if (!history.includes(n)) return 6;
-    return ago > 3 ? 3 : 1;
-  };
-  let r = Math.random() * choices.reduce((s, n) => s + weight(n), 0);
-  for (const n of choices) if ((r -= weight(n)) < 0) return n;
-  return choices[choices.length - 1];
-}
-
-// Takes n items from a list, using every item once before any repeats.
-function draw(list, n) {
+// Takes n items from a list, using every item once before any repeats and taking turns between kinds.
+function draw(list, n, kindOf = () => '') {
   const out = [];
-  let bag = [];
-  while (out.length < n) {
-    if (!bag.length) bag = shuffle([...list]);
-    out.push(bag.pop());
+  let bags = [];
+  while (list.length && out.length < n) {
+    if (!bags.length) bags = shuffle([...new Set(list.map(kindOf))]).map(k => shuffle(list.filter(x => kindOf(x) === k)));
+    for (const bag of bags) if (out.length < n) out.push(bag.pop());
+    bags = bags.filter(bag => bag.length);
   }
   return out;
 }
@@ -106,45 +87,34 @@ export function buildLevel(data, level, usedRules) {
   return data.kind === 'generated' ? generated(data, level, usedRules) : authored(data, level, usedRules);
 }
 
-// Every a+b and a−b a band allows that equals value: [{ text, value, op, regroup }]
+// Every expression a band allows that equals value: [{ text, value }]. add, sub, mul and div give the digit counts
+// of the two numbers, e.g. [[2, 1]] for 14+3 or 3+14, 17−3, 12×2 or 2×12, and 28÷2.
 function expressions(band, value) {
   const out = new Map();
   const lowest = digits => 10 ** (digits - 1), highest = digits => 10 ** digits - 1;
-  const carries = (a, b) => { for (; a && b; a = Math.floor(a / 10), b = Math.floor(b / 10)) if (a % 10 + b % 10 > 9) return true; return false; };
-  const put = (text, op, regroup) => out.set(text, { text, value, op, regroup });
-  for (const [p, q] of band.add ?? []) for (let b = lowest(q); b <= highest(q); b++) {
-    const a = value - b;
-    if (a < lowest(p) || a > highest(p)) continue;
-    put(`${a}+${b}`, '+', carries(a, b));
-    put(`${b}+${a}`, '+', carries(a, b));
-  }
-  for (const [p, q] of band.sub ?? []) for (let b = lowest(q); b <= highest(q); b++) {
-    const a = value + b;
-    if (a < lowest(p) || a > Math.min(highest(p), band.maxMinuend ?? Infinity)) continue;
-    put(`${a}−${b}`, '−', carries(value, b));      // a − b borrows exactly when value + b carries
-  }
+  const put = (a, op, b) => out.set(`${a}${op}${b}`, { text: `${a}${op}${b}`, value });
+  // first(b) is the number that goes with b to make the value
+  const each = (sizes, first, max, use) => {
+    for (const [p, q] of sizes ?? []) for (let b = lowest(q); b <= highest(q); b++) {
+      const a = first(b);
+      if (Number.isInteger(a) && a >= lowest(p) && a <= Math.min(highest(p), max ?? Infinity)) use(a, b);
+    }
+  };
+  each(band.add, b => value - b, null, (a, b) => { put(a, '+', b); put(b, '+', a); });
+  each(band.sub, b => value + b, band.maxMinuend, (a, b) => put(a, '−', b));
+  each(band.mul, b => value / b, null, (a, b) => { put(a, '×', b); put(b, '×', a); });
+  each(band.div, b => value * b, band.maxDividend, (a, b) => put(a, '÷', b));
   return [...out.values()];
 }
 
-// n expressions, half additions and half subtractions as far as there are enough different ones
-function mixOps(list, n) {
-  const plus = list.filter(x => x.op === '+'), minus = list.filter(x => x.op === '−');
-  let m = Math.min(Math.round(n / 2), minus.length);
-  const p = Math.min(n - m, plus.length);
-  m = Math.min(n - p, minus.length);
-  const out = [...draw(plus, p), ...draw(minus, m)];
-  return out.length < n ? [...out, ...draw(list, n - out.length)] : out;
-}
-
 export const generators = {
-  // multiples and factors get their number (band.n) from the mode's pool schedule
+  // multiples, factors and equals get their number (band.n) from the mode's picks
   multiples(band) {
     // nothing on the board, right or wrong, is bigger than max: the times-th multiple (12 → 3, 6 … 36 for n = 3)
     const { n } = band;
-    const max = band.times ? n * band.times : band.max;
+    const max = n * band.times;
     const good = [];
-    // skipFirst: 2 leaves out n and 2n, the easiest ones
-    for (let v = n * (1 + (band.skipFirst ?? 0)); v <= max; v += n) good.push(v);
+    for (let v = n; v <= max; v += n) good.push(v);
     const bad = new Set();
     // near misses: one or two away from a multiple, and multiples of neighbouring numbers
     for (let g = n; g <= max; g += n) for (const d of [-2, -1, 1, 2]) {
@@ -160,8 +130,7 @@ export const generators = {
       const off = Math.min(v % n, n - (v % n));
       (off <= 3 ? near : far).push(v);
     }
-    const nearBag = near.filter(v => v >= good[0] - 3);    // close to the multiples actually on the board
-    return { vars: { n }, good, bad: [...nearBag, ...nearBag, ...nearBag, ...far.filter((_, i) => i % 2 === 0)] };
+    return { vars: { n }, good, bad: [...near, ...near, ...near, ...far.filter((_, i) => i % 2 === 0)] };
   },
 
   factors(band) {
@@ -177,39 +146,16 @@ export const generators = {
     return { vars: { n }, good, bad: [...bad] };
   },
 
-  // Addition and subtraction expressions equal to a target. The band gives:
-  // targets (a list) or range [lowest, highest]: a target from a range is never used twice in a run;
-  // add, sub: the digit counts of the two numbers, e.g. [[2, 1]] for 14+3 or 3+14, and 17−3;
-  // maxRegroup: most cells on the board that need carrying or borrowing;
-  // halfPlain: nearly half the cells need no carrying or borrowing.
-  addsub(band, last, history = []) {
-    let targets = band.targets ?? Array.from({ length: band.range[1] - band.range[0] + 1 }, (_, i) => band.range[0] + i);
-    targets = targets.filter(n => n !== last && !(band.range && history.includes(n)));
-    const target = pickOne(targets);
-    // wrong answers are near the target, or ten away for two-digit numbers and up (a forgotten carry or borrow)
-    const offsets = band.targets && target < 10 ? [-3, -2, -1, 1, 2, 3] : [-10, -2, -1, 1, 2, 10];
-    const good = expressions(band, target);
-    const bad = offsets.filter(d => target + d > 0).flatMap(d => expressions(band, target + d));
-
-    const k = correctCount(band.correct), w = CELLS - k;
-    const easy = list => list.filter(x => !x.regroup), hard = list => list.filter(x => x.regroup);
-    let cells, from = { good, bad };
-    if (band.halfPlain) {
-      const kEasy = Math.floor((k - 1) / 2), wEasy = Math.floor(w / 2);
-      cells = { good: [...mixOps(easy(good), kEasy), ...mixOps(hard(good), k - kEasy)],
-        bad: [...mixOps(easy(bad), wEasy), ...mixOps(hard(bad), w - wEasy)] };
-    } else if (band.maxRegroup) {
-      const total = band.maxRegroup - rand(3);
-      const kHard = hard(good).length ? Math.round(total * k / CELLS) : 0;    // nothing that makes 99 needs a carry
-      cells = { good: [...mixOps(hard(good), kHard), ...mixOps(easy(good), k - kHard)],
-        bad: [...mixOps(hard(bad), total - kHard), ...mixOps(easy(bad), w - total + kHard)] };
-      from = { good: easy(good), bad: easy(bad) };      // digs and swaps can't push the board over the limit
-    } else cells = { good: mixOps(good, k), bad: mixOps(bad, w) };
-
+  // Expressions equal to n, in the operations and number sizes the band allows
+  equals(band) {
+    const { n } = band;
+    // wrong answers are near n, or ten away once numbers have two digits (a forgotten carry or borrow)
+    const offsets = n <= 10 ? [-3, -2, -1, 1, 2, 3] : [-10, -2, -1, 1, 2, 10];
+    const good = expressions(band, n);
+    const bad = offsets.filter(d => n + d > 0).flatMap(d => expressions(band, n + d));
     const value = new Map(bad.map(x => [x.text, x.value]));
-    const texts = list => list.map(x => x.text);
-    return { vars: { key: target, target }, good: texts(from.good), bad: texts(from.bad),
-      cells: { good: texts(cells.good), bad: texts(cells.bad) }, why: t => `${t} = ${value.get(t)}, not ${target}` };
+    return { vars: { n }, good: good.map(x => x.text), bad: bad.map(x => x.text),
+      kindOf: cell => cell.text.match(/[+−×÷]/)[0], why: t => `${t} = ${value.get(t)}, not ${n}` };
   },
 
   // Equivalent fractions: 2/3 = 4/6 = 10/15; wrong ones are classic slips
@@ -264,32 +210,27 @@ export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 function generated(data, level, usedRules) {
   const make = generators[data.id];
   if (!make) throw new Error(`No generator for mode "${data.id}"`);
-  let band = bandFor(data, level);
-  if (data.pool) {
-    // the mode's schedule picks the number; the band only sets limits for this level
+  let band = blockFor(data.bands, level);
+  if (data.picks) {
+    // the mode's picks give the number; the band only sets limits for this level
     usedRules.picks ??= [];
-    const n = pickFromPool(data.pool, level, usedRules.picks, data.freshUntil);
-    usedRules.picks.push(n);
+    const n = pickNumber(data.picks, level, usedRules.picks);
+    usedRules.picks.push({ level, n });
     band = { ...band, n };
   }
-  // usedRules.last keeps the previous level's rule so it is not repeated straight away
-  usedRules.history ??= [];
-  const { vars, good, bad, why, ruleText, cells } = make(band, usedRules.last, usedRules.history);
-  usedRules.last = vars.key ?? Object.entries(vars).map(([k, v]) => k + v).join();
-  usedRules.history.push(usedRules.last);
-  const toPool = lists => ({
-    correct: lists.good.map(v => ({ text: String(v), correct: true })),
-    wrong: lists.bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
-  });
-  const pool = toPool({ good, bad });
-  // a generator may choose the board's cells itself; otherwise they are drawn from the pool
-  const chosen = cells && toPool(cells);
-  return { rule: ruleText ?? fillIn(data.ruleText, vars), pool,
-    cells: chosen ? shuffle([...chosen.correct, ...chosen.wrong]) : fromPool(pool, band.correct) };
+  // usedRules.last keeps the previous target of modes without picks, so it is not repeated straight away.
+  // kindOf, if the generator gives one, sorts cells into kinds for the board to mix evenly.
+  const { vars, good, bad, why, ruleText, kindOf } = make(band, usedRules.last);
+  usedRules.last = vars.key;
+  const pool = {
+    correct: good.map(v => ({ text: String(v), correct: true })),
+    wrong: bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
+  };
+  return { rule: ruleText ?? fillIn(data.ruleText, vars), pool, cells: fromPool(pool, band.correct, kindOf) };
 }
 
 function authored(data, level, usedRules) {
-  const band = bandFor(data, level);
+  const band = blockFor(data.bands, level);
   let choices = band.rules.filter(r => !usedRules.has(r.id));
   if (!choices.length) choices = band.rules;
   const rule = pickOne(choices);
@@ -305,9 +246,9 @@ function authored(data, level, usedRules) {
   return { rule: rule.text, cells: fromPool(pool), pool };
 }
 
-function fromPool(pool, range) {
+function fromPool(pool, range, kindOf) {
   const k = correctCount(range);
-  return shuffle([...draw(pool.correct, k), ...draw(pool.wrong, CELLS - k)].map(c => ({ ...c })));
+  return shuffle([...draw(pool.correct, k, kindOf), ...draw(pool.wrong, CELLS - k, kindOf)].map(c => ({ ...c })));
 }
 
 // The goblin's swap: a right answer becomes a different right answer and a wrong one a different wrong one,

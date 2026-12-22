@@ -4,21 +4,18 @@
  "kind": "generated",
  "ruleText": "Multiples of {n}",
  "whyWrong": "{cell} is not a multiple of {n}",
- "pool": [
-  { "from": 1, "add": [2, 3, 5] },
-  { "from": 3, "add": [4, 10] },
-  { "from": 5, "add": [6, 7, 8, 9] },
-  { "from": 10, "add": [11, 12], "remove": [2, 5, 10] },
-  { "from": 16, "remove": [3, 4] },
-  { "from": 18, "remove": [6, 11] }
+ "picks": [
+  { "levels": [1, 5], "numbers": [2, 3, 5, 10] },
+  { "levels": [6, 10], "numbers": [3, 4, 5, 6, 10] },
+  { "levels": [11, 15], "numbers": [6, 7, 8, 9, 11] },
+  { "levels": [16, 20], "numbers": [7, 8, 9, 11, 12] }
  ],
- "freshUntil": 5,
  "bands": [
-  { "levels": [1, 5], "times": 6 },
-  { "levels": [6, 9], "times": 8 },
-  { "levels": [10, 12], "times": 10, "nearMiss": true },
-  { "levels": [13, 13], "times": 10, "nearMiss": true, "skipFirst": 2 },
-  { "levels": [14, 16], "times": 11, "nearMiss": true, "skipFirst": 2 },
-  { "levels": [17, 20], "times": 12, "nearMiss": true, "skipFirst": 2 }
+  { "levels": [1, 9], "times": 6 },
+  { "levels": [10, 10], "times": 6, "nearMiss": true },
+  { "levels": [11, 15], "times": 7, "nearMiss": true },
+  { "levels": [16, 17], "times": 8, "nearMiss": true },
+  { "levels": [18, 19], "times": 10, "nearMiss": true },
+  { "levels": [20, 20], "times": 12, "nearMiss": true }
  ]
 }

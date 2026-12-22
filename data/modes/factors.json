@@ -4,19 +4,15 @@
  "kind": "generated",
  "ruleText": "Factors of {n}",
  "whyWrong": "{cell} is not a factor of {n}: {n} ÷ {cell} is not a whole number",
- "pool": [
-  { "from": 1, "add": [12, 18, 20] },
-  { "from": 3, "add": [24, 30] },
-  { "from": 5, "add": [36] },
-  { "from": 7, "add": [40], "remove": [12] },
-  { "from": 9, "add": [42], "remove": [18] },
-  { "from": 10, "remove": [20] },
-  { "from": 11, "add": [60] },
-  { "from": 14, "add": [48, 54], "remove": [24, 30] },
-  { "from": 16, "add": [72, 90, 100], "remove": [36, 40] },
-  { "from": 18, "add": [84, 96, 108, 132, 144], "remove": [42, 48, 54, 60, 72, 90, 100] }
+ "picks": [
+  { "levels": [1, 3], "numbers": [12, 18, 20] },
+  { "levels": [4, 5], "numbers": [24, 30] },
+  { "levels": [6, 10], "numbers": [18, 20, 24, 30, 40] },
+  { "levels": [11, 15], "numbers": [24, 30, 36, 40, 60] },
+  { "levels": [16, 18], "numbers": [42, 48, 100] },
+  { "levels": [19, 19], "numbers": [72] },
+  { "levels": [20, 20], "numbers": [144] }
  ],
- "freshUntil": 4,
  "bands": [
   { "levels": [1, 15], "maxCell": 12, "correct": [9, 13] },
   { "levels": [16, 17], "maxCell": 16, "correct": [9, 13] },

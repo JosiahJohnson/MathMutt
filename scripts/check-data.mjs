@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators, buildLevel, poolAt, bandFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
+import { generators, buildLevel, pickNumber, blockFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
@@ -80,49 +80,62 @@ const newGenerated = {
   },
 };
 
-// Addition/Subtraction: plays whole runs and checks every board against its level's limits
-function checkAddSub(data) {
-  const digits = n => String(n).length;
-  // worked out digit by digit, separately from the game's own test
-  const regroups = (a, op, b) => {
-    for (let i = 0; i < 3; i++) {
-      const x = Math.floor(a / 10 ** i) % 10, y = Math.floor(b / 10 ** i) % 10;
-      if (op === '+' ? x + y > 9 : x < y) return true;
+// Blocks of levels must cover every level, 1 to MAX_LEVEL, without gaps
+function checkLevels(blocks, name, where) {
+  let next = 1;
+  for (const b of blocks) {
+    if (b.levels[0] !== next) fail(where, `${name} leave a gap before level ${b.levels[0]}`);
+    next = b.levels[1] + 1;
+  }
+  if (next !== MAX_LEVEL + 1) fail(where, `${name} must end at level ${MAX_LEVEL}`);
+}
+
+// Modes with picks: plays whole runs of choices, looking for repeats
+function checkPicks(data, where) {
+  checkLevels(data.picks, 'picks', where);
+  for (let run = 0; run < 500; run++) {
+    const history = [];
+    for (let level = 1; level <= MAX_LEVEL; level++) history.push({ level, n: pickNumber(data.picks, level, history) });
+    for (const p of data.picks) {
+      const [a, b] = p.levels, chosen = history.slice(a - 1, b).map(h => h.n), at = `${where} levels ${a}-${b}`;
+      if (chosen.some(n => !p.numbers.includes(n))) return fail(at, `chose ${chosen}`);
+      if (new Set(chosen).size !== Math.min(chosen.length, p.numbers.length)) return fail(at, `${chosen} repeats too soon`);
+      if (p.unused && history.slice(0, a - 1).some(h => chosen.includes(h.n))) return fail(at, `${chosen} was used earlier`);
     }
-    return false;
-  };
-  for (let run = 0; run < 40; run++) {
-    const used = new Set(), targets = [];
-    for (let level = 1; level <= MAX_LEVEL; level++) {
-      const b = bandFor(data, level), at = `${data.id} level ${level}`;
-      const lv = buildLevel(data, level, used);
-      const target = Number(lv.rule.match(/^Equals (\d+)$/)?.[1]);
-      if (!(b.targets ? b.targets.includes(target) : target >= b.range[0] && target <= b.range[1])) return fail(at, `rule "${lv.rule}" is outside the level's targets`);
-      if (target === targets[targets.length - 1] || (b.range && targets.includes(target))) return fail(at, `target ${target} repeats`);
-      targets.push(target);
-      const read = c => {
-        const [, a, op, z] = c.text.match(/^([1-9]\d*)([+−])([1-9]\d*)$/) ?? [];
-        if (!op) { fail(at, `cannot read "${c.text}"`); return null; }
-        const x = Number(a), y = Number(z);
-        const sizes = (op === '+' ? b.add : b.sub) ?? [];
-        const fits = sizes.some(([p, q]) => (digits(x) === p && digits(y) === q) || (op === '+' && digits(x) === q && digits(y) === p));
-        if (!fits) fail(at, `"${c.text}" has the wrong kind of numbers`);
-        if (op === '−' && x > (b.maxMinuend ?? Infinity)) fail(at, `"${c.text}" starts above ${b.maxMinuend}`);
-        const v = op === '+' ? x + y : x - y;
-        if (v <= 0 || (v === target) !== c.correct) fail(at, `"${c.text}" marked ${c.correct ? 'correct' : 'wrong'} for ${target}`);
-        if (!c.correct && c.why !== `${c.text} = ${v}, not ${target}`) fail(at, `bad message for "${c.text}": ${c.why}`);
-        if (tooLong(c.text)) fail(at, `"${c.text}" is longer than ${MAX_CELL} characters`);
-        return { ...c, regroup: regroups(x, op, y) };
-      };
-      const cells = lv.cells.map(read), pool = [...lv.pool.correct, ...lv.pool.wrong].map(read);
-      if (errors.length) return;
-      const right = cells.filter(c => c.correct);
-      if (cells.length !== CELLS) fail(at, `${cells.length} cells`);
-      if (right.length < b.correct[0] || right.length > b.correct[1]) fail(at, `${right.length} correct cells`);
-      if (lv.pool.correct.length < 2 || lv.pool.wrong.length < 2) fail(at, `too few cells to dig or swap for ${target}`);
-      if (b.maxRegroup && (cells.filter(c => c.regroup).length > b.maxRegroup || pool.some(c => c.regroup))) fail(at, `more than ${b.maxRegroup} cells can need regrouping`);
-      const plain = right.filter(c => !c.regroup).length;
-      if (b.halfPlain && (plain * 2 >= right.length || plain * 2 < right.length - 2)) fail(at, `${plain} of ${right.length} correct cells need no regrouping`);
+    const twice = history.find((h, i) => i && h.n === history[i - 1].n);
+    if (twice) return fail(`${where} level ${twice.level}`, `${twice.n} comes up twice in a row`);
+  }
+}
+
+// Equals: builds boards for every number at every level and checks each cell against the level's limits
+function checkEquals(data) {
+  const digits = n => String(n).length;
+  const OPS = { '+': ['add', (a, b) => a + b], '−': ['sub', (a, b) => a - b], '×': ['mul', (a, b) => a * b], '÷': ['div', (a, b) => a / b] };
+  for (let level = 1; level <= MAX_LEVEL; level++) for (const n of blockFor(data.picks, level).numbers) {
+    const b = blockFor(data.bands, level), at = `${data.id} level ${level}, target ${n}`;
+    const only = { ...data, picks: [{ levels: [1, MAX_LEVEL], numbers: [n] }] };
+    for (let run = 0; run < 10; run++) {
+      const lv = buildLevel(only, level, new Set());
+      if (lv.rule !== `Equals ${n}`) return fail(at, `rule is "${lv.rule}"`);
+      // the pool is the same every run; only the board's cells change
+      const pool = run ? [] : [...lv.pool.correct, ...lv.pool.wrong];
+      for (const c of [...lv.cells, ...pool]) {
+        const [, x, op, y] = c.text.match(/^([1-9]\d*)([+−×÷])([1-9]\d*)$/) ?? [];
+        if (!op) return fail(at, `cannot read "${c.text}"`);
+        const [key, work] = OPS[op], v = work(Number(x), Number(y));
+        const swaps = op === '+' || op === '×';
+        const fits = (b[key] ?? []).some(([p, q]) => (digits(x) === p && digits(y) === q) || (swaps && digits(x) === q && digits(y) === p));
+        if (!fits) return fail(at, `"${c.text}" has the wrong operation or size of numbers`);
+        if (op === '−' && x > (b.maxMinuend ?? Infinity)) return fail(at, `"${c.text}" starts above ${b.maxMinuend}`);
+        if (op === '÷' && x > (b.maxDividend ?? Infinity)) return fail(at, `"${c.text}" starts above ${b.maxDividend}`);
+        if (!Number.isInteger(v) || v <= 0) return fail(at, `"${c.text}" is not a positive whole number`);
+        if ((v === n) !== c.correct) return fail(at, `"${c.text}" marked ${c.correct ? 'correct' : 'wrong'}`);
+        if (!c.correct && c.why !== `${c.text} = ${v}, not ${n}`) return fail(at, `bad message for "${c.text}": ${c.why}`);
+        if (tooLong(c.text)) return fail(at, `"${c.text}" is longer than ${MAX_CELL} characters`);
+      }
+      const right = lv.cells.filter(c => c.correct).length;
+      if (lv.cells.length !== CELLS || right < b.correct[0] || right > b.correct[1]) return fail(at, `${right} correct of ${lv.cells.length} cells`);
+      if (lv.pool.correct.length < 6) return fail(at, `only ${lv.pool.correct.length} different correct cells`);
     }
   }
 }
@@ -135,26 +148,16 @@ for (const m of index.modes) {
   const where = m.file;
   if (data.version !== 1) fail(where, 'version must be 1');
   if (data.id !== m.id) fail(where, `id "${data.id}" does not match index "${m.id}"`);
-  // bands must cover every level, 1 to MAX_LEVEL, without gaps
-  let next = 1;
-  for (const b of data.bands) {
-    if (b.levels[0] !== next) fail(where, `bands leave a gap before level ${b.levels[0]}`);
-    next = b.levels[1] + 1;
-  }
-  if (next !== MAX_LEVEL + 1) fail(where, `bands must end at level ${MAX_LEVEL}`);
+  checkLevels(data.bands, 'bands', where);
 
-  if (data.kind === 'generated' && data.pool) {
-    // scheduled modes: check every number in play at every level against that level's band
-    let from = 0;
-    for (const step of data.pool) {
-      if (!(step.from > from)) fail(where, `pool steps must be in level order (step at ${step.from})`);
-      from = step.from;
-    }
+  if (data.picks) {
+    checkPicks(data, where);
+    if (data.id === 'equals') { checkEquals(data); continue; }
+    // multiples and factors: check every number in play at every level against that level's band
     for (let level = 1; level <= MAX_LEVEL; level++) {
-      const b = bandFor(data, level);
-      const ns = poolAt(data.pool, level);
+      const b = blockFor(data.bands, level);
+      const ns = blockFor(data.picks, level).numbers;
       const at = `${where} level ${level}`;
-      if (ns.length < 2) fail(at, `only ${ns.length} number(s) in the pool, so a repeat can't be avoided`);
       if (b.correct && !(b.correct[0] >= 1 && b.correct[1] >= b.correct[0] && b.correct[1] < CELLS)) fail(at, 'bad "correct" range');
       for (const n of ns) {
         const g = generators[data.id]({ ...b, n });
@@ -167,8 +170,6 @@ for (const m of index.modes) {
     }
     continue;
   }
-
-  if (data.id === 'addsub') { checkAddSub(data); continue; }
 
   if (data.kind === 'generated') {
     for (const b of data.bands) {

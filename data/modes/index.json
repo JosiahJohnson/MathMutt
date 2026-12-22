@@ -4,22 +4,22 @@
   {
    "id": "multiples",
    "name": "Multiples",
-   "group": "Grade 3-4",
+   "group": "The Basics",
    "file": "multiples.json",
    "inV1": true
   },
   {
    "id": "factors",
    "name": "Factors",
-   "group": "Grade 3-4",
+   "group": "The Basics",
    "file": "factors.json",
    "inV1": true
   },
   {
-   "id": "addsub",
-   "name": "Addition/Subtraction",
-   "group": "Grade 3-4",
-   "file": "addsub.json",
+   "id": "equals",
+   "name": "Equals",
+   "group": "The Basics",
+   "file": "equals.json",
    "inV1": true
   },
   {
