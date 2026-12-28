@@ -78,6 +78,20 @@ const newGenerated = {
     for (const [, q] of b.targets) { let d = q; while (d % 2 === 0) d /= 2; while (d % 5 === 0) d /= 5; if (d !== 1) fail(at, `1/${q} does not end as a decimal`); }
     runGenerator('decimals', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)), 6);
   },
+  primes: (b, at) => {
+    const isPrime = v => Array.from({ length: v }, (_, i) => i + 1).filter(d => v % d === 0).length === 2;
+    const g = generators.primes(b);
+    for (let v = 1; v <= b.max; v++) {
+      if (g.good.includes(v) !== isPrime(v)) fail(at, `${v} should ${isPrime(v) ? '' : 'not '}be marked prime`);
+      if (g.bad.includes(v) === isPrime(v)) fail(at, `${v} should ${isPrime(v) ? 'not ' : ''}be marked wrong`);
+    }
+    if ([...g.good, ...g.bad].some(v => v < 1 || v > b.max)) fail(at, `numbers must be 1 to ${b.max}`);
+    if (g.good.length < 4) fail(at, `only ${g.good.length} primes`);
+    for (const v of g.bad) {
+      const [, x, y] = g.why(v).match(/= (\d+) × (\d+),/) ?? [];
+      if (v !== 1 && !(x > 1 && y > 1 && x * y === v)) fail(at, `bad message for ${v}: ${g.why(v)}`);
+    }
+  },
 };
 
 // Blocks of levels must cover every level, 1 to MAX_LEVEL, without gaps

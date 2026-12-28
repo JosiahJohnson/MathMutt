@@ -14,8 +14,8 @@ Each level shows a rule above the board, such as **Multiples of 3** or **Equals 
 
 - A wrong munch costs a life, removes that cell and tells you why it was wrong ("15 is not a multiple of 4").
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
-- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
-- A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster every level.
+- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 6 lives at once).
+- A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster every level. Clear all 20 and the mode gets a star on the mode list.
 - After a game over, **See what you missed** shows the board with the answers that were left highlighted. Tap anywhere or press Space to go back.
 - The lawn changes colour every 5 levels: green on 1–5, blue on 6–10, purple on 11–15 and red on 16–20.
 - Music plays on the menus, in games and on the game-over screen. Turn it on or off with the Music button on the main menu or pause screen, or the M key.
@@ -35,6 +35,7 @@ The game works with a keyboard alone and with screen readers, which announce the
 | --- | --- | --- |
 | The Basics | Multiples | Multiples of 6 |
 | The Basics | Factors | Factors of 36 |
+| The Basics | Primes | Prime numbers |
 | The Basics | Equals | Equals 12 |
 | Arithmetic | Fractions | Equal to 3/8 |
 | Arithmetic | Decimals and percents | Equal to 0.25 |
@@ -74,7 +75,7 @@ python3 -m http.server 8000
 
 Then open the address it prints. To host it, upload the folder as-is to any static host (GitHub Pages, itch.io, Netlify).
 
-Scores, hi scores and leaderboards are saved in the browser on each device.
+Scores, hi scores, leaderboards and stars are saved in the browser on each device.
 
 ### Install it as an app
 
@@ -108,7 +109,7 @@ After the first visit it works without a connection. When you publish changes, b
 
 Modes come in two kinds:
 
-- **Generated** (Multiples, Factors, Equals, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
+- **Generated** (Multiples, Factors, Primes, Equals, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
 - **Authored** (Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
 - **Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
 

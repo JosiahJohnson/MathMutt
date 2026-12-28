@@ -33,3 +33,12 @@ export function getHi(mode) {
 export function setHi(mode, score) {
   if (score > getHi(mode)) save(`hi.${mode}`, score);
 }
+
+// Whether the player has ever cleared every level of a mode (shown as a star on mode select)
+export function isBeaten(mode) {
+  return load(`beaten.${mode}`, false);
+}
+
+export function setBeaten(mode) {
+  save(`beaten.${mode}`, true);
+}

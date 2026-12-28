@@ -1,10 +1,10 @@
 // Game state, rules of play and drawing the board.
 import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell, dirOf, pickOne } from './rules.js';
-import { getHi, setHi } from './leaderboard.js';
+import { getHi, setHi, setBeaten } from './leaderboard.js';
 import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, LOOK_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
 const START_LIVES = 3;
-const MAX_LIVES = 5;
+const MAX_LIVES = 6;
 const POINTS_PER_MUNCH = 10;   // × difficulty step
 // Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×5 on 17–20.
 const LEVELS_PER_STEP = 4;
@@ -227,7 +227,10 @@ export class Game {
   end(won) {
     this.running = false;
     this.locked = true;
-    if (this.startLevel === 1) setHi(this.mode.id, this.score);
+    if (this.startLevel === 1) {
+      setHi(this.mode.id, this.score);
+      if (won) setBeaten(this.mode.id);
+    }
     this.hooks.onGameOver({ won, score: this.score, level: this.level });
   }
 
@@ -339,7 +342,9 @@ export class Game {
   placeEnemy(e, instant = false) {
     const { cell, frame } = this;
     this.faceEnemy(e);
-    const glide = Math.min(stepMs(this.level) * TYPES[e.type].pace * 0.6, 400);
+    const T = TYPES[e.type], ms = stepMs(this.level) * T.pace;
+    // types that look first finish sliding before they turn, even on the fastest levels
+    const glide = Math.min(ms * 0.6, 400, T.looks ? ms - LOOK_MS : Infinity);
     e.el.style.transition = instant ? 'none' : `transform ${glide}ms linear`;
     e.el.style.transform = `translate(${e.c * cell}px, ${e.r * cell}px)`;
     if (e.warn) {

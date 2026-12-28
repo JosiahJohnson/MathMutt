@@ -268,11 +268,19 @@ function drawModes() {
       b.disabled = !ready;
       const name = document.createElement('span');
       name.textContent = m.name;
+      const beaten = ready && lb.isBeaten(m.id);
+      if (beaten) {
+        const star = document.createElement('img');
+        star.className = 'star';
+        star.src = 'assets/icons/star.svg';
+        star.alt = '';               // the button's label says it
+        name.append(star);
+      }
       const note = document.createElement('small');
       const hi = ready ? lb.getHi(m.id) : 0;
       note.textContent = ready ? `Best: ${hi.toLocaleString()}` : 'Coming soon';
       b.append(name, note);
-      b.setAttribute('aria-label', ready ? `${m.name}, best score ${hi}` : `${m.name}, coming soon`);
+      b.setAttribute('aria-label', ready ? `${m.name}, ${beaten ? `all ${MAX_LEVEL} levels beaten, ` : ''}best score ${hi}` : `${m.name}, coming soon`);
       b.addEventListener('click', () => pickMode(m));
       grid.append(b);
     }

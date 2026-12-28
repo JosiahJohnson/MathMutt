@@ -29,7 +29,7 @@ export function spawnableTypes(level, current) {
 export const stepMs = level => Math.round(1560 - (Math.min(level, 20) - 1) * (910 / 19));
 
 export const WARN_MS = 1000;           // red flash before an enemy enters
-export const LOOK_MS = 300;            // types with `looks` turn to face their next step this long before taking it
+export const LOOK_MS = 600;           // types with `looks` turn to face their next step this long before taking it
 export const FIRST_SPAWN_MS = 2000;    // quiet time at the start of a level
 export const spawnGapMs = () => 1500 + Math.random() * 2000;
 
@@ -87,7 +87,7 @@ export const TYPES = {
     name: 'Wolf',
     sprites: { right: 'enemy_wolf_right', left: 'enemy_wolf_left', down: 'enemy_wolf_down', up: 'enemy_wolf_up' },
     tall: ['up'],        // the back view is 1.5 cells tall
-    pace: 1.2,           // steps a little slower than the robot
+    pace: 1.35,          // time between steps, compared with the robot's: higher is slower
     looks: true,
     leavesAfterHit: true,
     hitText: 'Nipped by the wolf!',
@@ -122,7 +122,7 @@ TYPES.sasquatch = {
     chance: SASQUATCH_DIG_CHANCE,
     max: SASQUATCH_DIGS,
   },
-  pace: 1.1,
+  pace: 1.25,
   looks: true,
   hitText: 'Grabbed by the sasquatch!',
   spawn: edgeEntry,
@@ -155,7 +155,7 @@ TYPES.goblin = {
     chance: GOBLIN_SWAP_CHANCE,
     max: Infinity,
   },
-  pace: 0.9,
+  pace: 1.05,
   hitText: 'Tripped by the goblin!',
   spawn: edgeEntry,
   step(e, pup, isFull) {

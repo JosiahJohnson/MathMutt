@@ -146,6 +146,18 @@ export const generators = {
     return { vars: { n }, good, bad: [...bad] };
   },
 
+  // Every number up to max, prime or not
+  primes(band) {
+    const factorOf = v => { for (let d = 2; d * d <= v; d++) if (v % d === 0) return d; return null; };
+    const good = [], bad = [];
+    for (let v = 1; v <= band.max; v++) (v > 1 && !factorOf(v) ? good : bad).push(v);
+    // odd non-primes (9, 15, 21 …) look prime, so they come up twice as often
+    const tricky = bad.filter(v => v > 1 && v % 2 === 1);
+    const why = v => (v === 1 ? '1 is not prime: a prime has exactly two factors'
+      : `${v} = ${factorOf(v)} × ${v / factorOf(v)}, so it is not prime`);
+    return { vars: {}, good, bad: [...bad, ...tricky], why };
+  },
+
   // Expressions equal to n, in the operations and number sizes the band allows
   equals(band) {
     const { n } = band;

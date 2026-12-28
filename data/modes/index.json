@@ -16,6 +16,13 @@
    "inV1": true
   },
   {
+   "id": "primes",
+   "name": "Primes",
+   "group": "The Basics",
+   "file": "primes.json",
+   "inV1": true
+  },
+  {
    "id": "equals",
    "name": "Equals",
    "group": "The Basics",
