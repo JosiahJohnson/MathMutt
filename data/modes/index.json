@@ -30,17 +30,10 @@
    "inV1": true
   },
   {
-   "id": "fractions",
-   "name": "Fractions",
-   "group": "Arithmetic",
-   "file": "fractions.json",
-   "inV1": true
-  },
-  {
-   "id": "decimals",
-   "name": "Decimals and percents",
-   "group": "Arithmetic",
-   "file": "decimals.json",
+   "id": "fracdec",
+   "name": "Fractions & Decimals",
+   "group": "The Basics",
+   "file": "fracdec.json",
    "inV1": true
   },
   {

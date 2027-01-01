@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "id": "fracdec",
+ "kind": "generated",
+ "ruleText": "Equal to {n}",
+ "picks": [
+  { "levels": [1, 3], "numbers": ["1/2", "1/3", "1/4"] },
+  { "levels": [4, 5], "numbers": ["0.5", "0.25"] },
+  { "levels": [6, 10], "numbers": ["1/2", "1/3", "1/4", "0.5", "0.25"] },
+  { "levels": [11, 15], "numbers": ["2/3", "3/4", "1/5", "0.2", "0.75"] },
+  { "levels": [16, 17], "numbers": ["1/10", "2/5", "3/5", "4/5"] },
+  { "levels": [18, 20], "numbers": ["1/8", "3/8", "7/8", "1/12", "11/12"] }
+ ],
+ "bands": [
+  { "levels": [1, 3], "correct": [9, 12], "maxDen": { "1/2": 10, "1/3": 15, "1/4": 20 } },
+  { "levels": [4, 5], "correct": [9, 12], "maxDen": { "0.5": 10, "0.25": 20 } },
+  { "levels": [6, 10], "correct": [9, 12], "decimals": true, "maxDen": { "1/2": 24, "0.5": 24, "1/3": 36, "1/4": 48, "0.25": 48 } },
+  { "levels": [11, 15], "correct": [9, 12], "decimals": true, "maxDen": { "2/3": 36, "3/4": 48, "0.75": 48, "1/5": 60, "0.2": 60 } },
+  { "levels": [16, 17], "correct": [9, 12], "decimals": true, "percents": true, "maxDen": { "1/10": 120, "2/5": 60, "3/5": 60, "4/5": 60 } },
+  { "levels": [18, 20], "correct": [9, 12], "decimals": true, "percents": true, "improper": true, "maxDen": { "1/8": 96, "3/8": 96, "7/8": 96, "1/12": 144, "11/12": 144 } }
+ ]
+}

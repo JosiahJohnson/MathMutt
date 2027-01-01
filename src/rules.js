@@ -108,7 +108,7 @@ function expressions(band, value) {
 }
 
 export const generators = {
-  // multiples, factors and equals get their number (band.n) from the mode's picks
+  // every mode here but primes gets its number or target (band.n) from the mode's picks
   multiples(band) {
     // nothing on the board, right or wrong, is bigger than max: the times-th multiple (12 → 3, 6 … 36 for n = 3)
     const { n } = band;
@@ -170,50 +170,55 @@ export const generators = {
       kindOf: cell => cell.text.match(/[+−×÷]/)[0], why: t => `${t} = ${value.get(t)}, not ${n}` };
   },
 
-  // Equivalent fractions: 2/3 = 4/6 = 10/15; wrong ones are classic slips
-  fractions(band, last) {
-    const choices = band.targets.filter(([p, q]) => `${p}/${q}` !== last);
-    const [p, q] = pickOne(choices);
-    const good = [], bad = new Set();
-    for (let k = 1; k <= 12 && k * q < 100; k++) {
-      const a = k * p, b = k * q;
-      good.push(`${a}/${b}`);
-      for (const [x, y] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1], [b, a], [p + k, q + k], [a + k, b]]) {
-        if (x > 0 && y > 1 && x * q !== y * p) bad.add(`${x}/${y}`);
-      }
-    }
-    const wrong = [...bad].filter(t => t.length <= 5);
-    const why = t => {
-      const [x, y] = t.split('/').map(Number), g = gcd(x, y);
-      const simple = y / g === 1 ? `${x / g}` : `${x / g}/${y / g}`;
-      return g > 1 ? `${t} simplifies to ${simple}, not ${p}/${q}` : `${t} is already in lowest terms, so it is not ${p}/${q}`;
-    };
-    return { vars: { key: `${p}/${q}` }, good, bad: wrong, why, ruleText: `Equal to ${p}/${q}` };
-  },
-
-  // The same amount as a fraction, decimal or percent: 1/4 = 0.25 = 25%
-  decimals(band, last) {
-    const choices = band.targets.filter(([p, q]) => `${p}/${q}` !== last);
-    const [p, q] = pickOne(choices);
+  // The same amount as a fraction, decimal or percent: 1/4 = 3/12 = 0.25 = 25%. The target (n) is a fraction or
+  // decimal. The band gives the largest denominator for each target, and turns on decimals, percents and
+  // improper fractions (wrong answers only).
+  fracdec(band) {
+    const target = band.n, maxDen = band.maxDen[target];
+    const lowestTerms = (x, y) => { const g = gcd(x, y); return [x / g, y / g]; };
+    const [p, q] = target.includes('/') ? target.split('/').map(Number) : lowestTerms(Math.round(target * 1000), 1000);
     const v = p / q;
     const dec = x => String(Number(x.toFixed(6)));
     const pct = x => `${Number((x * 100).toFixed(4))}%`;
-    const value = new Map();          // cell text -> its value, for the wrong-answer message
-    const add = (list, t, x) => { if ([...t].length <= MAX_CELL && !value.has(t)) { value.set(t, x); list.push(t); } };
-    const good = [], wrong = [];
-    add(good, `${p}/${q}`, v); add(good, dec(v), v); add(good, pct(v), v);
-    for (let k = 2; k * q < 100 && good.length < 10; k++) add(good, `${k * p}/${k * q}`, v);
-    if (100 % q === 0) add(good, `${(100 / q) * p}/100`, v);       // the percent as a fraction
-    const slips = [
-      [dec(v * 10), v * 10], [dec(v / 10), v / 10], [pct(v / 10), v / 10], [pct(v * 10), v * 10],
-      [`0.${q}`, Number(`0.${q}`)], [`${p}.${q}`, Number(`${p}.${q}`)], [`${q}/${p}`, q / p],
-      [`${p + 1}/${q}`, (p + 1) / q], [`${p}/${q + 1}`, p / (q + 1)], [`${q}%`, q / 100], [`${p}${q}%`, Number(`${p}${q}`) / 100],
-    ];
-    for (const [t, x] of slips) if (Math.abs(x - v) > 1e-9) add(wrong, t, x);
-    const shown = pickOne(band.show);
-    const target = { fraction: `${p}/${q}`, decimal: dec(v), percent: pct(v) }[shown];
-    return { vars: { key: `${p}/${q}` }, good, bad: wrong, ruleText: `Equal to ${target}`,
-      why: t => (t === dec(value.get(t)) ? `${t} is not ${dec(v)}` : `${t} = ${dec(value.get(t))}, not ${dec(v)}`) };
+    const good = [], bad = new Set();
+
+    for (let k = 1; k * q <= maxDen; k++) {
+      const a = k * p, b = k * q;
+      good.push(`${a}/${b}`);
+      // classic slips: one part off by one, or adding instead of multiplying
+      const slips = [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1], [p + k, q + k], [a + k, b], [a - k, b]];
+      if (band.improper) slips.push([b, a], [b + 1, b]);
+      for (const [x, y] of slips) {
+        if (x > 0 && y > 1 && y <= maxDen && (x < y || (band.improper && x > y)) && x * q !== y * p) bad.add(`${x}/${y}`);
+      }
+    }
+
+    // decimals and percents: digits borrowed from the fraction, a misplaced point, and common values near the target
+    const common = [0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, ...(q === 8 ? [0.125, 0.375, 0.625, 0.875] : [])];
+    const near = common.sort((a, b) => Math.abs(a - v) - Math.abs(b - v)).slice(0, 9);
+    const wrong = [Number(`0.${q}`), Number(`0.${p}${q}`), v / 10, ...near]
+      .filter(x => dec(x).length <= 6 && Math.abs(x - v) >= 0.02);      // nothing that could pass for a rounded 1/3 or 1/12
+    const exact = Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9;     // 1/3 and 1/12 never end as decimals
+    if (band.decimals) {
+      if (exact) good.push(dec(v), ...(dec(v).length === 3 ? [`${dec(v)}0`] : []));      // 0.5 and 0.50
+      for (const x of wrong) bad.add(dec(x));
+    }
+    if (band.percents) {
+      if (exact) good.push(pct(v));
+      for (const x of wrong) bad.add(pct(x));
+      if (exact) bad.add(`${dec(v)}%`);                                 // 0.4% for 0.4
+    }
+
+    const shown = target.includes('/') ? target : `${p}/${q} (${target})`;
+    const why = t => {
+      const fraction = t.includes('/');
+      const [x, y] = fraction ? t.split('/').map(Number) : [Math.round(parseFloat(t) * 1e6), t.endsWith('%') ? 1e8 : 1e6];
+      const [a, b] = lowestTerms(x, y);
+      if (fraction && b === y) return `${t} is already in lowest terms, so it is not ${shown}`;
+      return `${t} ${fraction ? 'simplifies to' : '='} ${b === 1 ? a : `${a}/${b}`}, not ${shown}`;
+    };
+    const kindOf = cell => (cell.text.includes('/') ? 'fraction' : cell.text.endsWith('%') ? 'percent' : 'decimal');
+    return { vars: { n: target }, good, bad: [...bad], why, kindOf };
   },
 };
 
@@ -230,15 +235,13 @@ function generated(data, level, usedRules) {
     usedRules.picks.push({ level, n });
     band = { ...band, n };
   }
-  // usedRules.last keeps the previous target of modes without picks, so it is not repeated straight away.
   // kindOf, if the generator gives one, sorts cells into kinds for the board to mix evenly.
-  const { vars, good, bad, why, ruleText, kindOf } = make(band, usedRules.last);
-  usedRules.last = vars.key;
+  const { vars, good, bad, why, kindOf } = make(band);
   const pool = {
     correct: good.map(v => ({ text: String(v), correct: true })),
     wrong: bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
   };
-  return { rule: ruleText ?? fillIn(data.ruleText, vars), pool, cells: fromPool(pool, band.correct, kindOf) };
+  return { rule: fillIn(data.ruleText, vars), pool, cells: fromPool(pool, band.correct, kindOf) };
 }
 
 function authored(data, level, usedRules) {

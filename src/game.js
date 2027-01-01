@@ -4,7 +4,7 @@ import { getHi, setHi, setBeaten } from './leaderboard.js';
 import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, LOOK_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
 const START_LIVES = 3;
-const MAX_LIVES = 6;
+const MAX_LIVES = 5;
 const POINTS_PER_MUNCH = 10;   // × difficulty step
 // Points rise once per difficulty step (every 4 levels), in line with the questions: ×1 on levels 1–4 … ×5 on 17–20.
 const LEVELS_PER_STEP = 4;

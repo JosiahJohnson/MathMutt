@@ -51,33 +51,9 @@ function evaluate(src, vars) {
 const index = readJson('index.json');
 if (index.version !== 1) fail('index.json', 'version must be 1');
 const ids = new Set();
-// Generated modes with rule text: run each band's generator many times and test every cell
-const num = t => Number(String(t).replace('−', '-'));
-const valueOf = t => (t.endsWith('%') ? num(t.slice(0, -1)) / 100 : t.includes('/') ? num(t.split('/')[0]) / num(t.split('/')[1]) : num(t));
-const close = (a, b) => Math.abs(a - b) < 1e-9;
 const tooLong = c => [...String(c)].length > MAX_CELL;
-function runGenerator(id, b, at, oracle, least = 8) {
-  let last;
-  for (let i = 0; i < 200; i++) {
-    const g = generators[id](b, last);
-    last = g.vars.key;
-    if (g.good.length < least) return fail(at, `only ${g.good.length} correct values for "${g.ruleText}"`);
-    if (new Set(g.bad).size < 6) return fail(at, `only ${new Set(g.bad).size} wrong values for "${g.ruleText}"`);
-    for (const c of [...g.good, ...g.bad]) if (tooLong(c)) return fail(at, `"${c}" is longer than ${MAX_CELL} characters`);
-    for (const c of g.good) if (!oracle(g, c)) return fail(at, `"${c}" marked correct for "${g.ruleText}"`);
-    for (const c of g.bad) if (oracle(g, c)) return fail(at, `"${c}" marked wrong for "${g.ruleText}"`);
-    if (g.why) for (const c of g.bad) if (!g.why(c)) return fail(at, `no message for "${c}"`);
-  }
-}
-const newGenerated = {
-  fractions: (b, at) => {
-    for (const [p, q] of b.targets) if (gcd(p, q) !== 1) fail(at, `${p}/${q} is not in lowest terms`);
-    runGenerator('fractions', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)));
-  },
-  decimals: (b, at) => {
-    for (const [, q] of b.targets) { let d = q; while (d % 2 === 0) d /= 2; while (d % 5 === 0) d /= 5; if (d !== 1) fail(at, `1/${q} does not end as a decimal`); }
-    runGenerator('decimals', b, at, (g, c) => close(valueOf(c), valueOf(g.vars.key)), 6);
-  },
+// Generated modes without picks: a check for each band
+const bandChecks = {
   primes: (b, at) => {
     const isPrime = v => Array.from({ length: v }, (_, i) => i + 1).filter(d => v % d === 0).length === 2;
     const g = generators.primes(b);
@@ -118,6 +94,40 @@ function checkPicks(data, where) {
     }
     const twice = history.find((h, i) => i && h.n === history[i - 1].n);
     if (twice) return fail(`${where} level ${twice.level}`, `${twice.n} comes up twice in a row`);
+  }
+}
+
+// Fractions & Decimals: builds boards for every target at every level and checks each cell against the level's limits
+function checkFracdec(data) {
+  const num = t => (t.includes('/') ? t.split('/')[0] / t.split('/')[1] : t.endsWith('%') ? t.slice(0, -1) / 100 : Number(t));
+  for (let level = 1; level <= MAX_LEVEL; level++) for (const n of blockFor(data.picks, level).numbers) {
+    const b = blockFor(data.bands, level), at = `${data.id} level ${level}, target ${n}`;
+    if (!b.maxDen[n]) { fail(at, 'no largest denominator'); continue; }
+    const only = { ...data, picks: [{ levels: [1, MAX_LEVEL], numbers: [n] }] };
+    for (let run = 0; run < 10; run++) {
+      const lv = buildLevel(only, level, new Set());
+      if (lv.rule !== `Equal to ${n}`) return fail(at, `rule is "${lv.rule}"`);
+      const pool = run ? [] : [...lv.pool.correct, ...lv.pool.wrong];
+      for (const c of [...lv.cells, ...pool]) {
+        const t = c.text, v = num(t);
+        if (!/^([1-9]\d*\/[1-9]\d*|0\.\d+%?|[1-9]\d*(\.\d+)?%)$/.test(t)) return fail(at, `cannot read "${t}"`);
+        if (t.includes('/')) {
+          const [x, y] = t.split('/').map(Number);
+          if (y > b.maxDen[n]) return fail(at, `"${t}" has a denominator above ${b.maxDen[n]}`);
+          if (x >= y && !b.improper) return fail(at, `"${t}" is improper`);
+        } else if (t.endsWith('%') ? !b.percents : !b.decimals) return fail(at, `"${t}" is not allowed yet`);
+        if ((Math.abs(v - num(n)) < 1e-9) !== c.correct) return fail(at, `"${t}" marked ${c.correct ? 'correct' : 'wrong'}`);
+        if (!c.correct) {
+          // a message that gives another form of the value must give the right one
+          const [, same] = c.why.match(/(?:simplifies to|=) (\d+(?:\/\d+)?),/) ?? [];
+          if (same ? Math.abs(num(same) - v) > 1e-9 : !c.why.includes('already in lowest terms') || gcd(...t.split('/').map(Number)) !== 1) return fail(at, `bad message for "${t}": ${c.why}`);
+        }
+        if (tooLong(t)) return fail(at, `"${t}" is longer than ${MAX_CELL} characters`);
+      }
+      const right = lv.cells.filter(c => c.correct).length;
+      if (lv.cells.length !== CELLS || right < b.correct[0] || right > b.correct[1]) return fail(at, `${right} correct of ${lv.cells.length} cells`);
+      if (lv.pool.correct.length < 5 || lv.pool.wrong.length < 6) return fail(at, `only ${lv.pool.correct.length} correct and ${lv.pool.wrong.length} wrong cells`);
+    }
   }
 }
 
@@ -167,6 +177,7 @@ for (const m of index.modes) {
   if (data.picks) {
     checkPicks(data, where);
     if (data.id === 'equals') { checkEquals(data); continue; }
+    if (data.id === 'fracdec') { checkFracdec(data); continue; }
     // multiples and factors: check every number in play at every level against that level's band
     for (let level = 1; level <= MAX_LEVEL; level++) {
       const b = blockFor(data.bands, level);
@@ -188,7 +199,7 @@ for (const m of index.modes) {
   if (data.kind === 'generated') {
     for (const b of data.bands) {
       const at = `${where} band ${b.levels}`;
-      if (newGenerated[data.id]) newGenerated[data.id](b, at);
+      if (bandChecks[data.id]) bandChecks[data.id](b, at);
       else fail(at, `no generator check for mode "${data.id}"`);
     }
     continue;

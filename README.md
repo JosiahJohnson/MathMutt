@@ -14,7 +14,7 @@ Each level shows a rule above the board, such as **Multiples of 3** or **Equals 
 
 - A wrong munch costs a life, removes that cell and tells you why it was wrong ("15 is not a multiple of 4").
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
-- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 6 lives at once).
+- Points rise with each difficulty step (every 4 levels): a correct munch scores 10 on levels 1–4, 20 on 5–8, up to 50 on 17–20, plus a speed bonus for munching soon after the last one: "Lightning!" under 2 seconds, then "Quick!", "Nice!" and "Good!" up to 10 seconds. Clearing a level is worth 50 × the step, doubled for a perfect level with no mistakes or hits. Extra lives come at 900, 2,500, 4,800, 7,800 and 11,500 points, about one every 3–4 levels (up to 5 lives at once).
 - A run lasts up to 20 levels. Rules get harder every 4 levels and enemies get faster every level. Clear all 20 and the mode gets a star on the mode list.
 - After a game over, **See what you missed** shows the board with the answers that were left highlighted. Tap anywhere or press Space to go back.
 - The lawn changes colour every 5 levels: green on 1–5, blue on 6–10, purple on 11–15 and red on 16–20.
@@ -37,8 +37,7 @@ The game works with a keyboard alone and with screen readers, which announce the
 | The Basics | Factors | Factors of 36 |
 | The Basics | Primes | Prime numbers |
 | The Basics | Equals | Equals 12 |
-| Arithmetic | Fractions | Equal to 3/8 |
-| Arithmetic | Decimals and percents | Equal to 0.25 |
+| The Basics | Fractions & Decimals | Equal to 3/4 |
 | Algebra | Solve for x | Solution is x = 3 |
 | Algebra | Evaluate | Equals 7 when x = 2 |
 | Algebra | Equivalent expressions | Same as 2(x+3) |
@@ -109,7 +108,7 @@ After the first visit it works without a connection. When you publish changes, b
 
 Modes come in two kinds:
 
-- **Generated** (Multiples, Factors, Primes, Equals, Fractions, Decimals and percents): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
+- **Generated** (Multiples, Factors, Primes, Equals, Fractions & Decimals): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
 - **Authored** (Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
 - **Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
 
