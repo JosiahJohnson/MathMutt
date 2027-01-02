@@ -37,38 +37,10 @@
    "inV1": true
   },
   {
-   "id": "solve",
-   "name": "Solve for x",
+   "id": "integers",
+   "name": "Integers",
    "group": "Algebra",
-   "file": "solve.json",
-   "inV1": true
-  },
-  {
-   "id": "evaluate",
-   "name": "Evaluate",
-   "group": "Algebra",
-   "file": "evaluate.json",
-   "inV1": true
-  },
-  {
-   "id": "equivalent",
-   "name": "Equivalent expressions",
-   "group": "Algebra",
-   "file": "equivalent.json",
-   "inV1": true
-  },
-  {
-   "id": "degree",
-   "name": "Polynomial degree",
-   "group": "Algebra",
-   "file": "degree.json",
-   "inV1": true
-  },
-  {
-   "id": "roots",
-   "name": "Roots",
-   "group": "Algebra",
-   "file": "roots.json",
+   "file": "integers.json",
    "inV1": true
   },
   {

@@ -1,6 +1,6 @@
 // Service worker: lets Math Mutt run offline once it has been opened.
 // Bump VERSION whenever you publish changed files, so players get the new ones.
-const VERSION = 'mutt-1.14.0';
+const VERSION = 'mutt-1.15.0';
 const FILES = [
   "./",
   "index.html",
@@ -40,17 +40,13 @@ const FILES = [
   "assets/tiles/fence.png",
   "assets/tiles/tufts_a.png",
   "assets/tiles/tufts_b.png",
-  "data/modes/degree.json",
   "data/modes/equals.json",
-  "data/modes/equivalent.json",
-  "data/modes/evaluate.json",
   "data/modes/factors.json",
   "data/modes/fracdec.json",
   "data/modes/index.json",
+  "data/modes/integers.json",
   "data/modes/multiples.json",
   "data/modes/primes.json",
-  "data/modes/roots.json",
-  "data/modes/solve.json",
   "manifest.webmanifest",
   "src/enemies.js",
   "src/game.js",

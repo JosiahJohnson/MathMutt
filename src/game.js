@@ -1,5 +1,5 @@
 // Game state, rules of play and drawing the board.
-import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, digCell, swapCell, dirOf, pickOne } from './rules.js';
+import { COLS, ROWS, CELLS, MAX_LEVEL, buildLevel, cellLines, digCell, swapCell, dirOf, pickOne } from './rules.js';
 import { getHi, setHi, setBeaten } from './leaderboard.js';
 import { TYPES, spawnableTypes, maxEnemies, stepMs, WARN_MS, LOOK_MS, FIRST_SPAWN_MS, spawnGapMs, onBoard, leave } from './enemies.js';
 
@@ -43,7 +43,7 @@ export const lawnFor = level => LAWNS[Math.min(Math.floor((level - 1) / LEVELS_P
 
 // Reads maths the way a person would say it.
 export const speak = text => String(text)
-  .replace(/²/g, ' squared').replace(/³/g, ' cubed')
+  .replace(/\(−(\d+)\)/g, ' negative $1').replace(/(^|[^\d)])−/g, '$1 negative ')   // a sign, not a subtraction
   .replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/÷/g, ' divided by ')
   .replace(/(\d)\/(\d)/g, '$1 over $2').replace(/%/g, ' percent')
   .replace(/\+/g, ' plus ').replace(/=/g, ' equals ').replace(/\s+/g, ' ').trim();
@@ -99,7 +99,7 @@ export class Game {
     this.clearTimers();
     Object.assign(this, {
       mode, data, level: startLevel, startLevel, score: 0, lives: START_LIVES,
-      usedRules: new Set(), pos: { c: 2, r: 2 }, busy: false, queued: null,
+      usedRules: {}, pos: { c: 2, r: 2 }, busy: false, queued: null,
       running: true, paused: false, locked: false, safeUntil: 0,
       livesEarned: 0, nextLifeAt: LIFE_AT[0],
     });
@@ -569,7 +569,7 @@ export class Game {
 
   // largest size (up to 40% of the cell) at which the text fits the cell, measured in the real font
   sizeText(el, text) {
-    const per100 = Math.max(1, this.measurer().measureText(text || '0').width);
+    const per100 = Math.max(1, ...cellLines(text || '0').map(line => this.measurer().measureText(line).width));
     const size = Math.min(this.cell * 0.4, (this.cell * 0.86 * 100) / per100);
     el.style.fontSize = `${Math.floor(size)}px`;
   }
@@ -593,7 +593,7 @@ export class Game {
     const missed = Boolean(this.reviewing && cell.correct && cell.state === 'full');
     this.tileEls[i].classList.toggle('missed', missed);
     s.classList.toggle('missed', missed);
-    s.textContent = cell.state === 'full' ? cell.text : '';
+    s.textContent = cell.state === 'full' ? cellLines(cell.text).join('\n') : '';
     this.sizeText(s, cell.text);
   }
 

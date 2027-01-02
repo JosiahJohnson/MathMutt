@@ -4,13 +4,13 @@
 
 A pixel-art maths arcade game. Guide Pup around a backyard grid, eat the numbers and expressions that fit the rule, and dodge the robot, wolf, sasquatch and goblin.
 
-![Math Mutt on desktop: Pup on a lawn grid of algebra expressions, with a wolf and a robot on the board](docs/screenshot-desktop.png)
+![Math Mutt on desktop: Pup on a lawn grid of integer expressions, with a wolf and a robot on the board](docs/screenshot-desktop.png)
 
 <img src="docs/screenshot-phone.png" alt="Math Mutt on a phone in Multiples mode" width="300">
 
 ## How to play
 
-Each level shows a rule above the board, such as **Multiples of 3** or **Equals 7 when x = 2**. Move Pup around the 6 × 5 lawn and munch every cell that fits the rule to clear the level.
+Each level shows a rule above the board, such as **Multiples of 3** or **Equals −4**. Move Pup around the 6 × 5 lawn and munch every cell that fits the rule to clear the level.
 
 - A wrong munch costs a life, removes that cell and tells you why it was wrong ("15 is not a multiple of 4").
 - Enemies cost a life if they reach Pup. After any mistake Pup is stunned for 1 second (no moving or munching), then flashes and is safe for 3 more seconds.
@@ -38,11 +38,7 @@ The game works with a keyboard alone and with screen readers, which announce the
 | The Basics | Primes | Prime numbers |
 | The Basics | Equals | Equals 12 |
 | The Basics | Fractions & Decimals | Equal to 3/4 |
-| Algebra | Solve for x | Solution is x = 3 |
-| Algebra | Evaluate | Equals 7 when x = 2 |
-| Algebra | Equivalent expressions | Same as 2(x+3) |
-| Algebra | Polynomial degree | Degree 2 |
-| Algebra | Roots | Has a root at x = 4 |
+| Algebra | Integers | Equals −4 |
 | Mixed | Mixed | A different mode's rule each level |
 
 ## Enemies
@@ -102,15 +98,12 @@ After the first visit it works without a connection. When you publish changes, b
 | `data/modes/` | Question data: `index.json` plus one file per mode |
 | `assets/` | Sprites, lawn tiles, app icons and music (`assets/audio/`) |
 | `scripts/check-data.mjs` | Checks every question file |
-| `tools/make_*.py` | Helpers that generate the Solve for x, Evaluate, Equivalent expressions, Polynomial degree and Roots question files |
 
 ## Question data
 
-Modes come in two kinds:
+Each mode's JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
 
-- **Generated** (Multiples, Factors, Primes, Equals, Fractions & Decimals): the JSON file gives settings per band of levels, and the game works out right and wrong answers itself.
-- **Authored** (Solve for x, Evaluate, Equivalent expressions, Polynomial degree, Roots): the JSON file lists each rule with its correct cells and its wrong cells, and the message to show for each wrong one.
-- **Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
+**Mixed** loads every other mode and picks a rule from a different one each level. It has its own leaderboard.
 
 Before publishing changes to the question files, run:
 
@@ -118,7 +111,7 @@ Before publishing changes to the question files, run:
 node scripts/check-data.mjs
 ```
 
-It checks every file's structure, cell length (7 characters at most) and counts, and works out every expression and equation to confirm that right answers are right and wrong answers are wrong. For generated modes it runs each band's generator many times and tests every value it makes. It exits with an error if anything fails.
+It checks every file's structure, runs each mode's generator many times and works out every value it makes, to confirm that right answers are right, wrong answers are wrong, the level's limits are kept and the text fits a cell (7 characters a line at most). It exits with an error if anything fails.
 
 For debugging, open the game with `?debug` on the URL to reach the game object as `window.pupGame` in the browser console.
 

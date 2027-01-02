@@ -3,55 +3,18 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generators, buildLevel, pickNumber, blockFor, gcd, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
+import { generators, buildLevel, pickNumber, blockFor, gcd, cellLines, CELLS, MAX_LEVEL, MAX_CELL } from '../src/rules.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'modes');
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
 const readJson = f => JSON.parse(readFileSync(join(dir, f), 'utf8'));
 
-// ---- tiny expression evaluator: numbers, x, + − × ÷, ( ), ², ³, implicit multiplication ----
-function evaluate(src, vars) {
-  const s = src.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
-  let i = 0;
-  const peek = () => s[i];
-  function expr() {
-    let v = term();
-    while (peek() === '+' || peek() === '-') { const op = s[i++]; const t = term(); v = op === '+' ? v + t : v - t; }
-    return v;
-  }
-  function term() {
-    let v = power();
-    for (;;) {
-      const c = peek();
-      if (c === '*' || c === '/') { i++; const p = power(); v = c === '*' ? v * p : v / p; }
-      else if (c && /[0-9a-z(]/i.test(c)) v *= power();          // implicit: 3x, 2(x+1)
-      else return v;
-    }
-  }
-  function power() {
-    let v = atom();
-    while (peek() === '²' || peek() === '³') v = v ** (s[i++] === '²' ? 2 : 3);
-    return v;
-  }
-  function atom() {
-    const c = peek();
-    if (c === '-') { i++; return -power(); }           // −x² means −(x²)
-    if (c === '(') { i++; const v = expr(); if (s[i++] !== ')') throw new Error('missing )'); return v; }
-    if (/[0-9]/.test(c)) { let n = ''; while (/[0-9.]/.test(peek() ?? '')) n += s[i++]; return Number(n); }
-    if (/[a-z]/i.test(c)) { i++; if (!(c in vars)) throw new Error(`unknown variable ${c}`); return vars[c]; }
-    throw new Error(`unexpected "${c ?? 'end'}"`);
-  }
-  const v = expr();
-  if (i !== s.length) throw new Error(`unexpected "${s[i]}"`);
-  return v;
-}
-
 // ---- checks ----
 const index = readJson('index.json');
 if (index.version !== 1) fail('index.json', 'version must be 1');
 const ids = new Set();
-const tooLong = c => [...String(c)].length > MAX_CELL;
+const tooLong = c => cellLines(String(c)).some(line => line.length > MAX_CELL);
 // Generated modes without picks: a check for each band
 const bandChecks = {
   primes: (b, at) => {
@@ -105,7 +68,7 @@ function checkFracdec(data) {
     if (!b.maxDen[n]) { fail(at, 'no largest denominator'); continue; }
     const only = { ...data, picks: [{ levels: [1, MAX_LEVEL], numbers: [n] }] };
     for (let run = 0; run < 10; run++) {
-      const lv = buildLevel(only, level, new Set());
+      const lv = buildLevel(only, level, {});
       if (lv.rule !== `Equal to ${n}`) return fail(at, `rule is "${lv.rule}"`);
       const pool = run ? [] : [...lv.pool.correct, ...lv.pool.wrong];
       for (const c of [...lv.cells, ...pool]) {
@@ -139,7 +102,7 @@ function checkEquals(data) {
     const b = blockFor(data.bands, level), at = `${data.id} level ${level}, target ${n}`;
     const only = { ...data, picks: [{ levels: [1, MAX_LEVEL], numbers: [n] }] };
     for (let run = 0; run < 10; run++) {
-      const lv = buildLevel(only, level, new Set());
+      const lv = buildLevel(only, level, {});
       if (lv.rule !== `Equals ${n}`) return fail(at, `rule is "${lv.rule}"`);
       // the pool is the same every run; only the board's cells change
       const pool = run ? [] : [...lv.pool.correct, ...lv.pool.wrong];
@@ -164,6 +127,38 @@ function checkEquals(data) {
   }
 }
 
+// Integers: the same for its own limits: operations, size of numbers, brackets and signs
+function checkIntegers(data) {
+  const num = t => Number(t.replace('−', '-')), show = v => String(v).replace('-', '−');
+  const WORK = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b };
+  for (let level = 1; level <= MAX_LEVEL; level++) for (const n of blockFor(data.picks, level).numbers) {
+    const b = blockFor(data.bands, level), at = `${data.id} level ${level}, target ${n}`;
+    const only = { ...data, picks: [{ levels: [1, MAX_LEVEL], numbers: [n] }] };
+    for (let run = 0; run < 10; run++) {
+      const lv = buildLevel(only, level, {});
+      if (lv.rule !== `Equals ${show(n)}`) return fail(at, `rule is "${lv.rule}"`);
+      const pool = run ? [] : [...lv.pool.correct, ...lv.pool.wrong];
+      for (const c of [...lv.cells, ...pool]) {
+        // a negative second number must be in brackets, and a positive one must not
+        const [, x, op, y, neg] = c.text.match(/^(0|−?[1-9]\d*)([+−×÷])(?:(0|[1-9]\d*)|\((−[1-9]\d*)\))$/) ?? [];
+        if (!op) return fail(at, `cannot read "${c.text}"`);
+        const p = num(x), q = num(y ?? neg), v = WORK[op](p, q);
+        if (!b.ops.includes(op)) return fail(at, `"${c.text}" has an operation not allowed yet`);
+        const max = op === '÷' ? b.maxDiv ?? b.max : b.max;
+        if (Math.max(Math.abs(p), Math.abs(q)) > max) return fail(at, `"${c.text}" has a number beyond ${max}`);
+        if (!Number.isInteger(v)) return fail(at, `"${c.text}" is not an integer`);
+        if ((v === n) !== c.correct) return fail(at, `"${c.text}" marked ${c.correct ? 'correct' : 'wrong'}`);
+        if (!c.correct && c.why !== `${c.text} = ${show(v)}, not ${show(n)}`) return fail(at, `bad message for "${c.text}": ${c.why}`);
+        if (tooLong(c.text)) return fail(at, `"${c.text}" is too long for a cell`);
+      }
+      const right = lv.cells.filter(c => c.correct).length;
+      if (lv.cells.length !== CELLS || right < b.correct[0] || right > b.correct[1]) return fail(at, `${right} correct of ${lv.cells.length} cells`);
+      if (new Set(lv.cells.map(c => c.text.match(/\d([+−×÷])/)[1])).size !== b.ops.length) return fail(at, 'an operation is missing from the board');
+      if (lv.pool.correct.length < b.correct[1]) return fail(at, `only ${lv.pool.correct.length} different correct cells`);
+    }
+  }
+}
+
 for (const m of index.modes) {
   if (ids.has(m.id)) fail('index.json', `duplicate mode id ${m.id}`);
   ids.add(m.id);
@@ -178,6 +173,7 @@ for (const m of index.modes) {
     checkPicks(data, where);
     if (data.id === 'equals') { checkEquals(data); continue; }
     if (data.id === 'fracdec') { checkFracdec(data); continue; }
+    if (data.id === 'integers') { checkIntegers(data); continue; }
     // multiples and factors: check every number in play at every level against that level's band
     for (let level = 1; level <= MAX_LEVEL; level++) {
       const b = blockFor(data.bands, level);
@@ -196,76 +192,10 @@ for (const m of index.modes) {
     continue;
   }
 
-  if (data.kind === 'generated') {
-    for (const b of data.bands) {
-      const at = `${where} band ${b.levels}`;
-      if (bandChecks[data.id]) bandChecks[data.id](b, at);
-      else fail(at, `no generator check for mode "${data.id}"`);
-    }
-    continue;
-  }
-
-  const ruleIds = new Set();
-    // equivalent: every correct cell matches the expression at several x; wrong cells differ somewhere
-  const XS = [-3, -1, 0, 1, 2, 5];
-  const sameAs = (a, b) => XS.every(x => evaluate(a, { x }) === evaluate(b, { x }));
-  // degree by finite differences: the n-th difference of a degree-n polynomial is constant and non-zero
-  const degreeOf = c => {
-    let ys = [0, 1, 2, 3, 4, 5, 6].map(x => evaluate(c, { x }));
-    for (let d = 0; d <= 5; d++) {
-      if (ys.every(y => y === ys[0])) return ys[0] === 0 && d === 0 ? -1 : d;
-      ys = ys.slice(1).map((y, i) => y - ys[i]);
-    }
-    return 99;
-  };
-  for (const b of data.bands) for (const r of b.rules) {
-    const at = `${where} ${r.id}`;
-    if (ruleIds.has(r.id)) fail(at, 'duplicate rule id');
-    ruleIds.add(r.id);
-    if (r.correct.length < 8) fail(at, `only ${r.correct.length} correct cells (need 8)`);
-    if (r.wrong.length < 10) fail(at, `only ${r.wrong.length} wrong cells (need 10)`);
-    const cells = [...r.correct, ...r.wrong.map(w => w.cell)];
-    for (const c of cells) if (tooLong(c)) fail(at, `"${c}" is longer than ${MAX_CELL} characters`);
-    // runs a test on each cell (text, or a wrong-cell object), reporting cells the evaluator can't read
-    const tryAll = (list, test) => {
-      for (const c of list) { try { test(c); } catch (e) { fail(at, `cannot read "${c.cell ?? c}": ${e.message}`); } }
-    };
-    // evaluate: each cell must (or must not) give the target with the rule's variables (such as x) filled in
-    if (data.id === 'evaluate') {
-      const { target, ...vars } = r.vars;
-      tryAll(r.correct, c => { const v = evaluate(c, vars); if (v !== target) fail(at, `correct cell "${c}" = ${v}, not ${target}`); });
-      tryAll(r.wrong, w => {
-        const v = evaluate(w.cell, vars);
-        if (v === target) fail(at, `wrong cell "${w.cell}" actually equals ${target}`);
-        if (w.value !== undefined && w.value !== v) fail(at, `wrong cell "${w.cell}" says value ${w.value}, but it is ${v}`);
-      });
-    }
-    // solve: each cell is an equation; correct ones hold at x = target, wrong ones at x = value instead
-    if (data.id === 'solve') {
-      const holds = (eq, x) => {
-        const [lhs, rhs, extra] = eq.split('=');
-        if (rhs === undefined || extra !== undefined) throw new Error('needs exactly one =');
-        return evaluate(lhs, { x }) === evaluate(rhs, { x });
-      };
-      tryAll(r.correct, c => { if (!holds(c, r.vars.x)) fail(at, `correct cell "${c}" is not solved by x = ${r.vars.x}`); });
-      tryAll(r.wrong, w => {
-        if (holds(w.cell, r.vars.x)) fail(at, `wrong cell "${w.cell}" is actually solved by x = ${r.vars.x}`);
-        if (w.value !== undefined && !holds(w.cell, w.value)) fail(at, `wrong cell "${w.cell}" is not solved by its value x = ${w.value}`);
-      });
-    }
-    if (data.id === 'equivalent') {
-      tryAll(r.correct, c => { if (!sameAs(c, r.vars.expr)) fail(at, `correct cell "${c}" is not the same as ${r.vars.expr}`); });
-      tryAll(r.wrong.map(w => w.cell), c => { if (sameAs(c, r.vars.expr)) fail(at, `wrong cell "${c}" is actually the same as ${r.vars.expr}`); });
-    }
-    if (data.id === 'degree') {
-      tryAll(r.correct, c => { const d = degreeOf(c); if (d !== r.vars.target) fail(at, `correct cell "${c}" has degree ${d}`); });
-      tryAll(r.wrong, w => { const d = degreeOf(w.cell); if (d === r.vars.target || d !== w.value) fail(at, `wrong cell "${w.cell}" has degree ${d}, file says ${w.value}`); });
-    }
-    if (data.id === 'roots') {
-      const x = r.vars.x;
-      tryAll(r.correct, c => { if (evaluate(c, { x }) !== 0) fail(at, `correct cell "${c}" is not 0 at x = ${x}`); });
-      tryAll(r.wrong, w => { const v = evaluate(w.cell, { x }); if (v === 0 || v !== w.value) fail(at, `wrong cell "${w.cell}" = ${v} at x = ${x}`); });
-    }
+  for (const b of data.bands) {
+    const at = `${where} band ${b.levels}`;
+    if (bandChecks[data.id]) bandChecks[data.id](b, at);
+    else fail(at, `no generator check for mode "${data.id}"`);
   }
 }
 

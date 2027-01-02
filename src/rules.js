@@ -3,7 +3,10 @@ export const COLS = 6;
 export const ROWS = 5;
 export const CELLS = COLS * ROWS;
 export const MAX_LEVEL = 20;           // a run ends after this level; every mode's bands must reach it
-export const MAX_CELL = 7;             // most characters a cell's text may have
+export const MAX_CELL = 7;             // most characters on one line of a cell
+
+// A cell's text as one line, or two split before the operator if it is long: −16+(−12) → −16 and +(−12)
+export const cellLines = text => (text.length >= MAX_CELL ? text.match(/^(−?\d+)([+−×÷].+)$/)?.slice(1) : null) ?? [text];
 
 // (dx, dy) of one step → 'left', 'right', 'up' or 'down'
 export const dirOf = (dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
@@ -76,15 +79,15 @@ function draw(list, n, kindOf = () => '') {
 // The pool holds every cell the rule can produce; the sasquatch digs new cells from it.
 export function buildLevel(data, level, usedRules) {
   if (data.kind === 'mixed') {
-    // a different mode from the last level; each mode keeps its own list of used rules
+    // a different mode from the last level; each mode keeps its own list of used targets
     const choices = data.parts.filter(p => p.id !== usedRules.lastMode);
     const part = pickOne(choices);
     usedRules.lastMode = part.id;
     usedRules.parts ??= new Map();
-    if (!usedRules.parts.has(part.id)) usedRules.parts.set(part.id, new Set());
+    if (!usedRules.parts.has(part.id)) usedRules.parts.set(part.id, {});
     return buildLevel(part, level, usedRules.parts.get(part.id));
   }
-  return data.kind === 'generated' ? generated(data, level, usedRules) : authored(data, level, usedRules);
+  return generated(data, level, usedRules);
 }
 
 // Every expression a band allows that equals value: [{ text, value }]. add, sub, mul and div give the digit counts
@@ -170,6 +173,31 @@ export const generators = {
       kindOf: cell => cell.text.match(/[+−×÷]/)[0], why: t => `${t} = ${value.get(t)}, not ${n}` };
   },
 
+  // Two integers, positive or negative, that make n. The band gives the operations, and the largest size of number
+  // (maxDiv is for division, if it differs).
+  integers(band) {
+    const { n } = band;
+    const show = v => (v < 0 ? `−${-v}` : String(v));
+    const write = (a, op, b) => `${show(a)}${op}${b < 0 ? `(${show(b)})` : b}`;
+    // the number that goes before b to make v
+    const first = { '+': (v, b) => v - b, '−': (v, b) => v + b, '×': (v, b) => v / b, '÷': (v, b) => v * b };
+    const making = v => [...band.ops].flatMap(op => {
+      const max = op === '÷' ? band.maxDiv ?? band.max : band.max, out = [];
+      for (let b = -max; b <= max; b++) {
+        const a = first[op](v, b);
+        if (Number.isInteger(a) && Math.abs(a) <= max && (b || op !== '÷')) out.push({ a, op, b, v });
+      }
+      return out;
+    });
+    const good = making(n);
+    // wrong answers are near n, have the wrong sign, or make n if you miss the second number's minus sign
+    const bad = [-2, -1, 1, 2, -2 * n].flatMap(d => making(n + d));
+    for (const { a, op, b } of good) if (b > 0 && '+−'.includes(op)) bad.push({ a, op, b: -b, v: op === '+' ? a - b : a + b });
+    const value = new Map(bad.map(x => [write(x.a, x.op, x.b), x.v]));
+    return { vars: { n: show(n) }, good: good.map(x => write(x.a, x.op, x.b)), bad: [...value.keys()],
+      kindOf: cell => cell.text.match(/\d([+−×÷])/)[1], why: t => `${t} = ${show(value.get(t))}, not ${show(n)}` };
+  },
+
   // The same amount as a fraction, decimal or percent: 1/4 = 3/12 = 0.25 = 25%. The target (n) is a fraction or
   // decimal. The band gives the largest denominator for each target, and turns on decimals, percents and
   // improper fractions (wrong answers only).
@@ -242,23 +270,6 @@ function generated(data, level, usedRules) {
     wrong: bad.map(v => ({ text: String(v), correct: false, why: why ? why(v) : fillIn(data.whyWrong, { ...vars, cell: v }) })),
   };
   return { rule: fillIn(data.ruleText, vars), pool, cells: fromPool(pool, band.correct, kindOf) };
-}
-
-function authored(data, level, usedRules) {
-  const band = blockFor(data.bands, level);
-  let choices = band.rules.filter(r => !usedRules.has(r.id));
-  if (!choices.length) choices = band.rules;
-  const rule = pickOne(choices);
-  usedRules.add(rule.id);
-  const pool = {
-    correct: rule.correct.map(text => ({ text, correct: true })),
-    wrong: rule.wrong.map(w => ({
-      text: w.cell,
-      correct: false,
-      why: w.why ?? fillIn(data.whyWrong, { ...rule.vars, cell: w.cell, value: w.value }),
-    })),
-  };
-  return { rule: rule.text, cells: fromPool(pool), pool };
 }
 
 function fromPool(pool, range, kindOf) {
